@@ -1,0 +1,200 @@
+[
+  {
+    "id": "vesper",
+    "tier": "detail",
+    "triangles": 6022,
+    "bytes": 312676
+  },
+  {
+    "id": "vesper",
+    "tier": "lite",
+    "triangles": 3880,
+    "bytes": 97892
+  },
+  {
+    "id": "iota",
+    "tier": "detail",
+    "triangles": 6808,
+    "bytes": 314992
+  },
+  {
+    "id": "iota",
+    "tier": "lite",
+    "triangles": 4458,
+    "bytes": 106076
+  },
+  {
+    "id": "sovereign",
+    "tier": "detail",
+    "triangles": 7950,
+    "bytes": 302728
+  },
+  {
+    "id": "sovereign",
+    "tier": "lite",
+    "triangles": 4966,
+    "bytes": 108292
+  },
+  {
+    "id": "timber",
+    "tier": "detail",
+    "triangles": 6918,
+    "bytes": 326484
+  },
+  {
+    "id": "timber",
+    "tier": "lite",
+    "triangles": 4384,
+    "bytes": 107660
+  },
+  {
+    "id": "ridge",
+    "tier": "detail",
+    "triangles": 6502,
+    "bytes": 310092
+  },
+  {
+    "id": "ridge",
+    "tier": "lite",
+    "triangles": 3960,
+    "bytes": 96468
+  },
+  {
+    "id": "meridian",
+    "tier": "detail",
+    "triangles": 7122,
+    "bytes": 337060
+  },
+  {
+    "id": "meridian",
+    "tier": "lite",
+    "triangles": 4546,
+    "bytes": 117536
+  },
+  {
+    "id": "parked-estate",
+    "tier": "lite",
+    "triangles": 4466,
+    "bytes": 126952
+  },
+  {
+    "id": "parked-minivan",
+    "tier": "lite",
+    "triangles": 4453,
+    "bytes": 103460
+  },
+  {
+    "id": "cinder",
+    "tier": "detail",
+    "triangles": 1378,
+    "bytes": 25336
+  },
+  {
+    "id": "cinder",
+    "tier": "lite",
+    "triangles": 1378,
+    "bytes": 25336
+  },
+  {
+    "id": "flux",
+    "tier": "detail",
+    "triangles": 1472,
+    "bytes": 29452
+  },
+  {
+    "id": "flux",
+    "tier": "lite",
+    "triangles": 1472,
+    "bytes": 29452
+  },
+  {
+    "id": "havoc",
+    "tier": "detail",
+    "triangles": 1736,
+    "bytes": 34924
+  },
+  {
+    "id": "havoc",
+    "tier": "lite",
+    "triangles": 1736,
+    "bytes": 34924
+  },
+  {
+    "id": "traffic-roadster",
+    "tier": "lite",
+    "triangles": 1772,
+    "bytes": 30944
+  },
+  {
+    "id": "traffic-hatch",
+    "tier": "lite",
+    "triangles": 1382,
+    "bytes": 28784
+  },
+  {
+    "id": "traffic-suv",
+    "tier": "lite",
+    "triangles": 1752,
+    "bytes": 32540
+  },
+  {
+    "id": "traffic-pickup",
+    "tier": "lite",
+    "triangles": 1662,
+    "bytes": 31616
+  },
+  {
+    "id": "parked-taxi",
+    "tier": "lite",
+    "triangles": 1520,
+    "bytes": 29752
+  },
+  {
+    "id": "parked-classic",
+    "tier": "lite",
+    "triangles": 1940,
+    "bytes": 37092
+  },
+  {
+    "id": "parked-van",
+    "tier": "lite",
+    "triangles": 1396,
+    "bytes": 28780
+  },
+  {
+    "id": "parked-patrol",
+    "tier": "lite",
+    "triangles": 1704,
+    "bytes": 33528
+  },
+  {
+    "id": "parked-limo",
+    "tier": "lite",
+    "triangles": 1686,
+    "bytes": 30924
+  },
+  {
+    "id": "parked-response",
+    "tier": "lite",
+    "triangles": 1418,
+    "bytes": 26640
+  },
+  {
+    "id": "parked-shuttle",
+    "tier": "lite",
+    "triangles": 1512,
+    "bytes": 30920
+  },
+  {
+    "id": "corolla-cross",
+    "tier": "detail",
+    "triangles": 8106,
+    "bytes": 149628
+  },
+  {
+    "id": "corolla-cross",
+    "tier": "lite",
+    "triangles": 5122,
+    "bytes": 101360
+  }
+]

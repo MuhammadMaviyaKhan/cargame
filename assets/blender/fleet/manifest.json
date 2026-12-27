@@ -1,0 +1,283 @@
+[
+  {
+    "id": "vesper",
+    "source": "assets/source/fleet/comrade1280/models/coupe.fbx",
+    "triangles": 6022,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "iota",
+    "source": "assets/source/fleet/comrade1280/models/hatchback.fbx",
+    "triangles": 6808,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "sovereign",
+    "source": "assets/source/fleet/comrade1280/models/suv.fbx",
+    "triangles": 7950,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "timber",
+    "source": "assets/source/fleet/comrade1280/models/pickup.fbx",
+    "triangles": 6918,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "ridge",
+    "source": "assets/source/fleet/comrade1280/models/offroad.fbx",
+    "triangles": 6502,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "meridian",
+    "source": "assets/source/fleet/comrade1280/models/sedan.fbx",
+    "triangles": 7122,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "parked-estate",
+    "source": "assets/source/fleet/comrade1280/models/wagon.fbx",
+    "triangles": 6982,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "parked-minivan",
+    "source": "assets/source/fleet/comrade1280/models/multivan.fbx",
+    "triangles": 7449,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "cinder",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Sports/Sports.fbx",
+    "triangles": 1378,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "flux",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Sedan/Sedan.fbx",
+    "triangles": 1472,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "havoc",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Muscle/Muscle.fbx",
+    "triangles": 1736,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "traffic-roadster",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Roadster/Roadster.fbx",
+    "triangles": 1772,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "traffic-hatch",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Hatchback/Hatchback.fbx",
+    "triangles": 1382,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "traffic-suv",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/SUV/SUV.fbx",
+    "triangles": 1752,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "traffic-pickup",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Pickup/Pickup.fbx",
+    "triangles": 1662,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "parked-taxi",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Taxi/Taxi.fbx",
+    "triangles": 1520,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "parked-classic",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Muscle 2/Muscle 2.fbx",
+    "triangles": 1940,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "parked-van",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Van/Van.fbx",
+    "triangles": 1396,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "parked-patrol",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Police SUV/Police SUV.fbx",
+    "triangles": 1704,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "parked-limo",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Limousine/Limousine.fbx",
+    "triangles": 1686,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "parked-response",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Police Sports/Police Sports.fbx",
+    "triangles": 1418,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "parked-shuttle",
+    "source": "assets/source/fleet/rgs/Free Low Poly Vehicles Pack by Rgsdev/Police Sedan/Police Sedan.fbx",
+    "triangles": 1512,
+    "parts": [
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  },
+  {
+    "id": "corolla-cross",
+    "source": "assets/source/fleet/comrade1280/models/suv.fbx",
+    "triangles": 8106,
+    "parts": [
+      "Body",
+      "Cross grille",
+      "Cross grille mesh",
+      "Cross lower bright trim",
+      "Cross rear lights",
+      "Cross slender headlights",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
+  }
+]

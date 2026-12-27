@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.vite/
+.tools/
+.vercel/
+screenshots/
+assets/source/polyhaven/tree_small_02/tree_small_02.bin
+assets/source/fleet/rgs.zip
+assets/blender/fleet/*.glb
+*.log
+
+.vercel
+.env*
