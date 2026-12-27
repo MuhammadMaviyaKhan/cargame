@@ -1,3 +1,5 @@
+import type { Gear } from './catalog';
+
 const icons:Record<string,string>={
  brand:'M3 17 9 7h3l-6 10zm7 0 6-10h5l-3.5 6H14l-2.4 4z',
  camera:'M4 7h4l2-3h5l2 3h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0z',
@@ -57,9 +59,59 @@ export const hudMarkup=`
     <div class="cluster">
       <div class="cluster-top"><span id="camLabel">CHASE CAM</span><span id="fps" hidden></span><button data-action="reset" class="mini-icon" title="Reset vehicle (V)" aria-label="Reset vehicle">${icon('reset',15)}</button></div>
       <div class="speedo">
-        <canvas id="gauge" width="224" height="224" aria-hidden="true"></canvas>
-        <div class="readout"><span class="direction-l" id="signal-left">◀</span><strong id="speed">0</strong><span class="direction-r" id="signal-right">▶</span><small>km/h</small></div>
-        <div class="gears" aria-label="Transmission"><button data-action="gear-P">P</button><button data-action="gear-R">R</button><button data-action="gear-N">N</button><button data-action="gear-D" class="selected">D</button></div>
+        <span class="direction-l" id="signal-left">◀</span>
+        <svg id="tachometer" viewBox="0 0 260 260" preserveAspectRatio="xMidYMid meet" role="gauge" aria-label="Tachometer" tabindex="0">
+          <defs>
+            <filter id="tach-glow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="2.5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            <radialGradient id="tach-dial" cx="50%" cy="50%" r="70%"><stop offset="0%" stop-color="#101914"/><stop offset="100%" stop-color="#0a0e0c"/></radialGradient>
+          </defs>
+          <path id="tach-track-left" d="M74.9 74.9 A78 78 0 0 1 74.9 185.1" fill="none" stroke="#142019" stroke-width="7" stroke-linecap="round"/>
+          <path id="tach-track-right" d="M185.1 185.1 A78 78 0 0 1 185.1 74.9" fill="none" stroke="#142019" stroke-width="7" stroke-linecap="round"/>
+          <path id="tach-fill-left" d="M74.9 74.9 A78 78 0 0 1 74.9 185.1" fill="none" stroke="#ff6b6b" stroke-width="6" stroke-linecap="round" filter="url(#tach-glow)" stroke-dasharray="122.5 122.5" stroke-dashoffset="122.5"/>
+          <path id="tach-fill-right" d="M185.1 185.1 A78 78 0 0 1 185.1 74.9" fill="none" stroke="#0ff28a" stroke-width="6" stroke-linecap="round" filter="url(#tach-glow)" stroke-dasharray="122.5 122.5" stroke-dashoffset="122.5"/>
+          <circle cx="130" cy="130" r="90" fill="url(#tach-dial)" fill-opacity=".85" stroke="#0ff28a" stroke-width="1.5" stroke-opacity=".55"/>
+          <g id="tach-ticks">
+            <path d="M130 34 V 40" fill="none" stroke="#0ff28a" stroke-width="1.2" stroke-opacity=".45"/>
+            <path d="M226 130 H 232" fill="none" stroke="#0ff28a" stroke-width="1.2" stroke-opacity=".45"/>
+            <path d="M130 226 V 220" fill="none" stroke="#0ff28a" stroke-width="1.2" stroke-opacity=".45"/>
+            <path d="M34 130 H 40" fill="none" stroke="#0ff28a" stroke-width="1.2" stroke-opacity=".45"/>
+          </g>
+          <g id="tach-numbers">
+            <text id="tach-num-0" x="59.3" y="200.7" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">0</text>
+            <text id="tach-num-1" x="71.8" y="210.1" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">1</text>
+            <text id="tach-num-2" x="85.1" y="218.2" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">2</text>
+            <text id="tach-num-3" x="99.4" y="224.2" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">3</text>
+            <text id="tach-num-4" x="114.5" y="227.8" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">4</text>
+            <text id="tach-num-5" x="130" y="229" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">5</text>
+            <text id="tach-num-6" x="145.5" y="227.8" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">6</text>
+            <text id="tach-num-7" x="160.6" y="224.2" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">7</text>
+            <text id="tach-num-8" x="174.9" y="218.2" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">8</text>
+            <text id="tach-num-9" x="188.2" y="210.1" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">9</text>
+            <text id="tach-num-10" x="200" y="200" text-anchor="middle" dominant-baseline="middle" fill="#8fa894" font="700 11px Consolas,'Courier New',monospace">10</text>
+          </g>
+          <g id="tach-needle">
+            <line id="tach-needle-line" x1="130" y1="130" x2="130" y2="215" stroke="#ff3b3b" stroke-width="3.5" stroke-linecap="round" filter="url(#tach-glow)" transform="rotate(225,130,130)"/>
+            <circle cx="130" cy="130" r="4.5" fill="#ff3b3b"/>
+          </g>
+          <g id="tach-gears">
+            <text id="tach-gear-P" data-gear="P" x="91.8" y="91.8" text-anchor="middle" fill="#6b7e74" font="700 12px Consolas,'Courier New',monospace">P</text>
+            <text id="tach-gear-R" data-gear="R" x="100" y="85.1" text-anchor="middle" fill="#6b7e74" font="700 12px Consolas,'Courier New',monospace">R</text>
+            <text id="tach-gear-N" data-gear="N" x="109.3" y="80.1" text-anchor="middle" fill="#6b7e74" font="700 12px Consolas,'Courier New',monospace">N</text>
+            <text id="tach-gear-1" data-gear="1" x="119.5" y="77" text-anchor="middle" fill="#6b7e74" font="700 12px Consolas,'Courier New',monospace">1</text>
+            <text id="tach-gear-2" data-gear="2" x="130" y="76" text-anchor="middle" fill="#6b7e74" font="700 12px Consolas,'Courier New',monospace">2</text>
+            <text id="tach-gear-3" data-gear="3" x="140.5" y="77" text-anchor="middle" fill="#6b7e74" font="700 12px Consolas,'Courier New',monospace">3</text>
+            <text id="tach-gear-4" data-gear="4" x="150.7" y="80.1" text-anchor="middle" fill="#6b7e74" font="700 12px Consolas,'Courier New',monospace">4</text>
+            <text id="tach-gear-5" data-gear="5" x="160" y="85.1" text-anchor="middle" fill="#6b7e74" font="700 12px Consolas,'Courier New',monospace">5</text>
+            <text id="tach-gear-6" data-gear="6" x="168.2" y="91.8" text-anchor="middle" fill="#6b7e74" font="700 12px Consolas,'Courier New',monospace">6</text>
+          </g>
+          <text id="tach-speed" x="130" y="160" text-anchor="middle" fill="#e8fff4" font="800 28px Consolas,'Courier New',monospace">0</text>
+          <text id="tach-unit" x="130" y="177" text-anchor="middle" fill="#8fa894" font="700 10px Consolas,'Courier New',monospace">KM/H</text>
+          <g id="tach-toggle" role="button" tabindex="0" aria-label="Toggle speed unit between KM/H and MPH">
+            <rect x="84" y="242" width="92" height="16" rx="8" fill="#0e1712" stroke="#0ff28a" stroke-width="1.2"/>
+            <text id="tach-toggle-label" x="130" y="254" text-anchor="middle" fill="#0ff28a" font="700 10px Consolas,'Courier New',monospace">KM/H · mph</text>
+          </g>
+        </svg>
+        <span class="direction-r" id="signal-right">▶</span>
       </div>
       <div class="cluster-bottom"><span id="engine-light" class="engine-on">${icon('engine',16)}<span>ENGINE</span></span><span id="headlight-indicator">${icon('lights',16)}</span><span id="sensor" title="Parking sensor"></span></div>
       <div id="damage-status" class="damage-status" hidden><meter id="damage-meter" min="0" max="100" value="0" aria-label="Body damage"></meter><strong id="damage-value">0%</strong></div>
@@ -70,36 +122,30 @@ export const hudMarkup=`
 <div id="toast" role="status" hidden></div>
 <div id="loading"><div class="brand-icon">${icon('brand',38)}</div><h1>PARKSHIFT <span>3D</span></h1><p id="loading-label">Preparing the simulator</p><progress max="100" value="12" id="loading-bar"></progress></div>`;
 
-export function drawGauge(canvas:HTMLCanvasElement,speed:number,rpm:number) {
-  const g=canvas.getContext('2d')!;
-  const c=112,r=93,start=.79*Math.PI,sweep=1.42*Math.PI,max=90;
-  g.clearRect(0,0,224,224);
-  const housing=g.createLinearGradient(25,20,200,205);
-  housing.addColorStop(0,'#222933');housing.addColorStop(.50,'#0c101a');housing.addColorStop(1,'#1a202c');
-  g.fillStyle=housing;g.strokeStyle='#919cae82';g.lineWidth=1.5;
-  g.beginPath();g.moveTo(77,10);g.lineTo(145,10);g.lineTo(197,42);g.lineTo(211,73);
-  g.lineTo(211,154);g.lineTo(186,191);g.lineTo(153,213);g.lineTo(71,213);
-  g.lineTo(37,191);g.lineTo(13,154);g.lineTo(13,73);g.lineTo(28,42);g.closePath();g.fill();g.stroke();
-  g.strokeStyle='#8fa1b137';g.lineWidth=1;g.beginPath();g.arc(c,c,102,start,start+sweep);g.stroke();
-  const redline=start+sweep*.82;
-  g.strokeStyle='#ff632c';g.lineWidth=3;g.beginPath();g.arc(c,c,r,redline,start+sweep);g.stroke();
-  for(let i=0;i<=45;i++){
-    const a=start+i/45*sweep, major=i%10===0||i===45, rr=89, end=major?76:83;
-    g.strokeStyle=i>=37?'#ff9b64':major?'#ebf4ff':'#8494a9';g.lineWidth=major?2:1;
-    g.beginPath();g.moveTo(c+Math.cos(a)*rr,c+Math.sin(a)*rr);g.lineTo(c+Math.cos(a)*end,c+Math.sin(a)*end);g.stroke();
-    if(major) {
-      g.font='bold 11px monospace';g.fillStyle=i>=37?'#ffb78d':'#e4ecfa';g.textAlign='center';g.textBaseline='middle';
-      g.fillText(String(i*2),c+Math.cos(a)*64,c+Math.sin(a)*64);
-    }
+const BAR_LENGTH=122.5;
+export function updateTachometer({rpm,speedKmh,gear,nitro,handbrake,unit}:{
+  rpm:number;speedKmh:number;gear:Gear;nitro:number;handbrake:number;unit:'kmh'|'mph'}){
+  const svg=document.getElementById('tachometer') as unknown as SVGSVGElement;
+  if(!svg)return;
+  const needle=document.getElementById('tach-needle-line') as SVGLineElement|null;
+  if(needle){
+    const r=Math.max(0,Math.min(10,rpm));
+    needle.setAttribute('transform',`rotate(${225-r*9},130,130)`);
   }
-  const a=start+Math.min(speed/max,1)*sweep;
-  g.save();g.translate(c,c);g.rotate(a);
-  g.fillStyle='#ff7a38';g.shadowColor='#ff702d';g.shadowBlur=9;
-  g.beginPath();g.moveTo(65,-2.4);g.lineTo(99,0);g.lineTo(65,2.4);g.closePath();g.fill();
-  g.restore();
-  for(let i=0;i<10;i++){
-    const x=65+i*9.5;
-    g.fillStyle=i<rpm*10?(i>=8?'#fa682f':'#9dd5e8'):'#52617652';
-    g.beginPath();g.moveTo(x,191);g.lineTo(x+6,191);g.lineTo(x+10,185);g.lineTo(x+4,185);g.fill();
+  const speedEl=document.getElementById('tach-speed');
+  if(speedEl)speedEl.textContent=String(Math.round(speedKmh));
+  const unitEl=document.getElementById('tach-unit');
+  if(unitEl)unitEl.textContent=unit==='kmh'?'KM/H':'MPH';
+  const toggleLabel=document.getElementById('tach-toggle-label');
+  if(toggleLabel)toggleLabel.textContent=unit==='kmh'?'KM/H · mph':'km/h · MPH';
+  for(const g of ['P','R','N','1','2','3','4','5','6']){
+    const el=document.getElementById('tach-gear-'+g);
+    if(el)el.setAttribute('fill',g===gear?'#0ff28a':'#6b7e74');
   }
+  const fill=(id:string,level:number)=>{
+    const el=document.getElementById(id) as SVGPathElement|null;
+    if(el)el.setAttribute('stroke-dashoffset',String(BAR_LENGTH*Math.max(0,Math.min(1,1-level))));
+  };
+  fill('tach-fill-right',nitro);
+  fill('tach-fill-left',handbrake);
 }
