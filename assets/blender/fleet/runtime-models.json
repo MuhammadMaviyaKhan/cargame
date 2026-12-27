@@ -196,5 +196,17 @@
     "tier": "lite",
     "triangles": 5122,
     "bytes": 101360
+  },
+  {
+    "id": "pak-suzuki-alto",
+    "tier": "detail",
+    "triangles": 6834,
+    "bytes": 158628
+  },
+  {
+    "id": "pak-suzuki-alto",
+    "tier": "lite",
+    "triangles": 4478,
+    "bytes": 96228
   }
 ]

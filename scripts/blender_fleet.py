@@ -24,6 +24,7 @@ COMRADE = {
     "parked-estate": ("wagon", "WagonBlue", "Wheel_A_Diffuse", .39 / 1.82, .324),
     "parked-minivan": ("multivan", "MinivanRed", "wheel_D_Diffuse", .345 / 1.42, .309),
     "corolla-cross": ("suv", "SUVBlack", "wheel_E_Diffuse", .345 / 1.62, 1.32 / 4.46),
+    "pak-suzuki-alto": ("hatchback", "HatchbackYellow", "wheel_B_Diffuse", .281 / 1.49, 1.23 / 3.395),
 }
 # Names in Raphael Gonçalves's original archive. Each entry uses a different FBX.
 RGS_MODELS = {
@@ -80,8 +81,8 @@ def deform(value, source, target):
             return target[i] + fraction * (target[i + 1] - target[i])
 
 
-def cross_details(body, head, tail):
-    """Build the Cross-inspired fascia and lights on the licensed crossover shell."""
+def road_car_details(body, head, tail, alto):
+    """Build new fascia and lights on the licensed source shells."""
     faces = []
     grille = material("Trim_grille", (.021, .026, .030), metal=.22, roughness=.51)
     inserts = material("Trim_mesh", (.068, .080, .084), metal=.58, roughness=.43)
@@ -105,6 +106,19 @@ def cross_details(body, head, tail):
         obj.parent = body
         mesh.materials.append(surface)
         faces.append(obj)
+
+    if alto:
+        heads = [[(side*x, z) for x,z in [(.225,.510),(.357,.529),(.419,.549),(.400,.452),(.275,.449),(.225,.471)]]
+                 for side in (-1,1)]
+        tails = [[(side*x, z) for x,z in [(.332,.350),(.421,.387),(.430,.307),(.417,.267),(.334,.279)]]
+                 for side in (-1,1)]
+        overlay("Alto headlamps", heads, head, lift=.009)
+        overlay("Alto bumper taillamps", tails, tail, front=False, lift=.009)
+        overlay("Alto narrow upper grille", [[(-.214,.506),(.214,.506),(.205,.478),(-.205,.478)]], grille)
+        overlay("Alto wide lower intake", [[(-.292,.386),(.292,.386),(.237,.258),(-.237,.258)]], grille)
+        strips = [[(-.23,z),(.23,z),(.23,z+.008),(-.23,z+.008)] for z in (.28,.305,.33,.355)]
+        overlay("Alto grille slats", strips, inserts, lift=.007)
+        return faces
 
     outline = [(-.318, .472), (-.278, .342), (-.232, .305), (.232, .305), (.278, .342), (.318, .472),
                (.247, .513), (-.247, .513)]
@@ -168,7 +182,8 @@ def fit(key, path, hub, axle, atlases=None):
 
     generated = {}
     cross = key == "corolla-cross"
-    muted_lamp = material("Trim_lamp_inset", (.038, .048, .060), metal=.32) if cross else None
+    alto = key == "pak-suzuki-alto"
+    muted_lamp = material("Trim_lamp_inset", (.038, .048, .060), metal=.32) if cross or alto else None
     for obj in meshes:
         old_slots = list(obj.data.materials)
         old_rgb = {slot.name: tuple(slot.diffuse_color) for slot in old_slots}
@@ -198,6 +213,11 @@ def fit(key, path, hub, axle, atlases=None):
                     x *= 1 - .13 * roof - .08 * max(0, (abs(y)-.34)/.16)
                     y += (.055 if y < 0 else -.035) * roof
                     z -= .041 * max(0, (-y-.28)/.22) * min(1, z/.5)
+                if alto:
+                    upper = max(0, (z-.55)/.45)
+                    x *= 1 - .065 * upper
+                    y += .038 * upper if y < 0 else .049 * upper
+                    z -= .07 * max(0, (-y-.23)/.27) * min(1, z/.5)
                 vertex.co = (x,y,z)
         else:
             low, high = extent(points)
@@ -216,7 +236,7 @@ def fit(key, path, hub, axle, atlases=None):
                 selected = glass
             elif source_name == "optics":
                 average = sum(points[v].y for v in face.vertices) / len(face.vertices)
-                selected = muted_lamp if cross else head if average < midpoint else tail
+                selected = muted_lamp if cross or alto else head if average < midpoint else tail
             elif source_name == "headlights":
                 selected = head
             elif source_name == "rear lights":
@@ -237,10 +257,10 @@ def fit(key, path, hub, axle, atlases=None):
     for obj in tuple(bpy.context.scene.objects):
         if obj not in meshes:
             bpy.data.objects.remove(obj, do_unlink=True)
-    if cross:
+    if cross or alto:
         clean_head = material("Headlamp", (.67, .78, .84), metal=.26, roughness=.20)
         clean_tail = material("Taillamp", (.54, .022, .028), metal=.12, roughness=.26)
-        meshes.extend(cross_details(body,clean_head,clean_tail))
+        meshes.extend(road_car_details(body,clean_head,clean_tail,alto))
     bpy.ops.object.select_all(action="DESELECT")
     for obj in meshes:
         obj.select_set(True)

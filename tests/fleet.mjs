@@ -24,7 +24,7 @@ const frame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=
 const saveKey='parkshift.v1';
 const existing={cash:3025,car:6,level:12,owned:[0,2,6],results:{'0':{stars:3,time:13}},
   custom:{'6':{color:'#20818c',matte:true,wheel:2,tint:.51,ride:.03,plate:'SAVED GT',upgrade:1}}};
-const keys=['aurum','vesper','iota','sovereign','timber','cinder','flux','ridge','havoc','meridian','corolla-cross'];
+const keys=['aurum','vesper','iota','sovereign','timber','cinder','flux','ridge','havoc','meridian','corolla-cross','pak-suzuki-alto'];
 
 try {
   await page.addInitScript(({saveKey,existing})=>{
@@ -50,7 +50,7 @@ try {
     await waitModel();
     const visual=await page.evaluate(()=>parkshift.visual());
     assert.equal(visual.carModel,id===0?key:key+'-detail');
-    assert(visual.hdrLighting&&visual.softShadows&&visual.carTriangles>500);
+    assert(visual.hdrLighting&&visual.softShadows&&visual.carTriangles>500&&visual.gpuSparks===34);
     await page.evaluate(()=>{
       parkshift.input('KeyW');parkshift.advance(48);parkshift.clear();
       parkshift.photo('rear-angle');
@@ -129,7 +129,7 @@ try {
   assert.equal(await page.locator('#damage-status').isVisible(),false);
   assert.equal(result.models['/environment/sky.hdr'],200);
   assert.deepEqual(result.errors,[]);
-  console.log('PASS eleven unique playable models, NPC assets, damage and reset, HDRI, soft shadows and existing save');
+  console.log('PASS twelve unique playable models, NPC assets, damage and reset, HDRI, soft shadows and existing save');
 } finally {
   writeFileSync(directory+'/verification.json',JSON.stringify(result,null,2)+'\n');
   await browser.close();

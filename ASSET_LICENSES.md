@@ -35,6 +35,8 @@ The [fleet Blender manifest](assets/blender/fleet/manifest.json) identifies the 
 
 The in-game Corolla Cross is a debadged Parkshift adaptation of Comrade1280's CC BY 4.0 SUV. Parkshift reshaped the body and made new grille and lamp geometry in Blender. The chassis uses Toyota's published 4,460 × 1,825 × 1,620 mm dimensions and 2,640 mm wheelbase. [Toyota exterior specification](https://content.toyota.com.ph/uploads/vehicles/27/001_27_1749528423077_000.pdf#page=2)
 
+The Pak Suzuki Alto 660 adapts Comrade1280's CC BY 4.0 hatchback. Parkshift reshaped the body and modeled a narrow upper grille, larger lower intake, angular headlamps, and low rear lamp clusters. The in-game car uses the Pakistan-market 3,395 × 1,475 × 1,490 mm dimensions, 2,460 mm wheelbase, and right-hand-drive view. [Pak Suzuki specifications](https://suzukipakistan.com/api/media/file/Alto%20Specification%20Sheet.pdf#page=1)
+
 ## Authoring and runtime dependencies
 
 The individual models processed by Blender are recorded in [the import/export manifest](assets/blender/manifest.json). Source glTF files, textures and the Poly Haven creator metadata are kept in `assets/source/polyhaven`. Run the Blender and packaging commands in the README to regenerate the optimized graphics assets. Three.js is MIT-licensed and Rapier is Apache-2.0-licensed. npm packages carry their own dependency licenses.

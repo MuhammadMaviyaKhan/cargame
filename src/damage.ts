@@ -26,25 +26,82 @@ function scrapeTexture() {
   return map;
 }
 
+function scrapeAlphaMap() {
+  const canvas=document.createElement('canvas');
+  canvas.width=32;
+  canvas.height=32;
+  const g=canvas.getContext('2d')!;
+  const fade=g.createRadialGradient(16,16,6,16,16,21);
+  fade.addColorStop(0,'#fff');
+  fade.addColorStop(1,'#000');
+  g.fillStyle=fade;
+  g.fillRect(0,0,32,32);
+  return new T.CanvasTexture(canvas);
+}
+
 type Hit={point:T.Vector3; severity:number};
+
+function impactParticles() {
+  const geometry=new T.BufferGeometry();
+  const count=34;
+  geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(count*3),3));
+  geometry.setAttribute('seed',new T.Float32BufferAttribute(Array.from({length:count},(_,i)=>i+.47),1));
+  const material=new T.ShaderMaterial({
+    uniforms:{age:{value:1},force:{value:0}},
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      uniform float age;
+      uniform float force;
+      attribute float seed;
+      varying float life;
+      float variation(float n) { return fract(sin(n * 91.7) * 4383.71); }
+      void main() {
+        float angle = variation(seed) * 6.283185;
+        float speed = (0.7 + variation(seed+7.0)*2.5) * (0.5 + force);
+        vec3 velocity = vec3(sin(angle)*speed, 0.6+variation(seed+12.0)*2.7, cos(angle)*speed);
+        vec3 projectile = position + velocity*age - vec3(0.0, 4.9*age*age, 0.0);
+        vec4 cameraPoint = modelViewMatrix * vec4(projectile, 1.0);
+        gl_Position = projectionMatrix * cameraPoint;
+        life = clamp(1.0 - age/(0.17 + variation(seed+4.0)*0.46), 0.0, 1.0);
+        gl_PointSize = clamp(90.0 / max(1.0, -cameraPoint.z), 1.0, 4.7) * sqrt(life);
+      }`,
+    fragmentShader:`
+      varying float life;
+      void main() {
+        float falloff = 1.0 - smoothstep(0.04, 0.5, length(gl_PointCoord - vec2(0.5)));
+        gl_FragColor = vec4(mix(vec3(1.0,0.22,0.02),vec3(1.0,0.93,0.53),life), falloff*life);
+        #include <colorspace_fragment>
+      }`
+  });
+  const points=new T.Points(geometry,material);
+  points.frustumCulled=false;
+  points.visible=false;
+  return points;
+}
 
 export class VehicleDamage {
   private marks:T.Mesh<T.BufferGeometry>[]=[];
   private pending:Hit[]=[];
-  private material=new T.MeshStandardMaterial({map:scrapeTexture(),roughness:.88,
+  private material=new T.MeshStandardMaterial({map:scrapeTexture(),alphaMap:scrapeAlphaMap(),roughness:.88,
     transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,alphaTest:.05});
   private ray=new T.Raycaster();
   private flashUntil=0;
+  private sparkAt=0;
+  sparks=impactParticles();
   value=0;
 
   constructor(private flash:HTMLElement) {}
 
   get scratches(){return this.marks.length;}
 
-  hit(point:T.Vector3,severity:number) {
+  hit(point:T.Vector3,worldPoint:T.Vector3,severity:number) {
     this.value=Math.min(100,this.value+Math.round(4+severity*21));
     this.pending.push({point,severity});
     this.flashUntil=performance.now()+390;
+    this.sparkAt=performance.now();
+    this.sparks.position.copy(worldPoint);
+    this.sparks.material.uniforms.force.value=severity;
+    this.sparks.visible=true;
   }
 
   private addMark(root:T.Group,hit:Hit,height:number) {
@@ -83,12 +140,18 @@ export class VehicleDamage {
       this.flash.style.opacity=String(remaining*.76);
       if(!remaining)this.flashUntil=0;
     }
+    if(this.sparks.visible){
+      const age=Math.max(0,(now-this.sparkAt)/1000);
+      this.sparks.material.uniforms.age.value=age;
+      this.sparks.visible=age<.64;
+    }
   }
 
   reset() {
     this.value=0;
     this.pending=[];
     this.flashUntil=0;
+    this.sparks.visible=false;
     this.flash.style.opacity='0';
     this.marks.forEach(mark=>this.remove(mark));
     this.marks=[];

@@ -7,7 +7,7 @@ import {makeFleetCar} from './fleet';
 export function makeCar(id:number,tune:Custom,lite=false,preset:Preset='medium',variant?:string) {
   if(id===0&&!variant){
     const aurum=makeAurum(tune,preset,lite);
-    return {...aurum,assetModel:()=>aurum.countVisualTriangles()>0?'aurum':null,setCockpit:undefined};
+    return {...aurum,driverSide:1,assetModel:()=>aurum.countVisualTriangles()>0?'aurum':null,setCockpit:undefined};
   }
   return makeFleetCar(id,tune,lite,preset,variant);
 }

@@ -279,5 +279,22 @@
       "Wheel_20",
       "Wheel_21"
     ]
+  },
+  {
+    "id": "pak-suzuki-alto",
+    "source": "assets/source/fleet/comrade1280/models/hatchback.fbx",
+    "triangles": 6834,
+    "parts": [
+      "Alto bumper taillamps",
+      "Alto grille slats",
+      "Alto headlamps",
+      "Alto narrow upper grille",
+      "Alto wide lower intake",
+      "Body",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21"
+    ]
   }
 ]

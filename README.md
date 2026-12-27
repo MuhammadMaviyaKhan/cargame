@@ -1,6 +1,6 @@
 # PARKSHIFT 3D
 
-The playable, traffic, and parked fleets use licensed artist meshes processed in Blender. To regenerate the non-Aurum GLBs, run Blender 4.5 in background mode with `--factory-startup --disable-autoexec --python-exit-code 1 --python scripts/blender_fleet.py`, then run `node scripts/prepare-fleet.mjs`. The game serves its optimized GLBs locally. [Fleet sources and attribution](ASSET_LICENSES.md)
+The playable, traffic, and parked fleets use licensed artist meshes processed in Blender. Open [the editable fleet scene](assets/blender/parkshift-fleet.blend) to inspect all 25 cars. To regenerate the non-Aurum GLBs, run Blender 4.5 in background mode with `--factory-startup --disable-autoexec --python-exit-code 1 --python scripts/blender_fleet.py`, then run `node scripts/prepare-fleet.mjs`. Run Blender in background mode with `--python scripts/blender_garage.py` to rebuild the editable scene from the intermediate GLBs. [Fleet sources and attribution](ASSET_LICENSES.md)
 
 PARKSHIFT 3D is a browser parking simulator with a fixed-step Rapier vehicle controller, five courses, 50 missions, local progression, and a real-time garage.
 

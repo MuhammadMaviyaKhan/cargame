@@ -2,9 +2,8 @@ import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
-import {defaultCustom,type Level,type Preset} from './catalog';
+import {defaultCustom,parkedModels,type Level,type Preset} from './catalog';
 import {makeCar} from './vehicle';
-import {parkedModels} from './fleet';
 import {loadDistrict,prepareSceneModels,sceneModel,type SceneModel} from './sceneAssets';
 
 export type Obstacle={x:number;y:number;z:number;w:number;h:number;l:number;yaw?:number;pitch?:number;road?:boolean};

@@ -4,6 +4,7 @@ import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {meshopt,prune,simplify,textureCompress} from '@gltf-transform/functions';
 import {MeshoptDecoder,MeshoptEncoder,MeshoptSimplifier} from 'meshoptimizer';
 import sharp from 'sharp';
+import {fleetChassis,parkedModels,playableCarModels,trafficModels} from '../src/catalog.ts';
 
 await Promise.all([MeshoptDecoder.ready,MeshoptEncoder.ready,MeshoptSimplifier.ready]);
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS)
@@ -12,11 +13,12 @@ const intermediate='assets/blender/fleet';
 const output='public/models/fleet';
 mkdirSync(output,{recursive:true});
 
-const playable=new Set(['vesper','iota','sovereign','timber','cinder','flux','ridge','havoc','meridian','corolla-cross']);
+const playable=new Set(playableCarModels.slice(1));
 const manifest=JSON.parse(readFileSync(intermediate+'/manifest.json','utf8'));
 const bodyAtlases={
   vesper:'CoupeBlue',iota:'HatchbackYellow',sovereign:'SUVBlack',timber:'PickupGreen',
-  ridge:'OffroadGreen',meridian:'SedanYellow','parked-estate':'WagonBlue','parked-minivan':'MinivanRed','corolla-cross':'SUVBlack'
+  ridge:'OffroadGreen',meridian:'SedanYellow','parked-estate':'WagonBlue','parked-minivan':'MinivanRed',
+  'corolla-cross':'SUVBlack','pak-suzuki-alto':'HatchbackYellow'
 };
 const textures='assets/source/fleet/comrade1280/textures/';
 
@@ -69,3 +71,11 @@ await cockpit.transform(simplify({simplifier:MeshoptSimplifier,ratio:.60,error:.
   textureCompress({encoder:sharp,targetFormat:'webp',quality:79,resize:[512,512]}),meshopt({encoder:MeshoptEncoder,level:'high'}));
 await io.write(output+'/cockpit.glb',cockpit);
 writeFileSync(intermediate+'/runtime-models.json',JSON.stringify(records,null,2)+'\n');
+const layout=[
+  ...playableCarModels.map((model,id)=>({model,role:'Playable',label:fleetChassis(id).name,...fleetChassis(id)})),
+  ...trafficModels.map((model,i)=>({model,role:'Traffic',label:model,...fleetChassis(i+1)})),
+  ...parkedModels.flatMap((row,map)=>row.map((model,i)=>({
+    model,role:'Parked',label:model,...fleetChassis(((map+1)*2+i+2)%10)
+  })))
+];
+writeFileSync(intermediate+'/garage-layout.json',JSON.stringify(layout,null,2)+'\n');

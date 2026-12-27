@@ -14,8 +14,26 @@ export const cars = [
   ['Ridge 4×4', 'Off-road SUV', 0x657657, 4.69, 1.89, 1.92, 1950, 6350, .60, 1100],
   ['Havoc 69', 'Classic muscle car', 0x456552, 4.94, 1.94, 1.38, 1760, 7100, .48, 1250],
   ['Meridian L', 'Executive sedan', 0x302e4a, 5.17, 1.95, 1.55, 1990, 6400, .50, 1350],
-  ['Corolla Cross', 'Toyota-inspired compact crossover', 0x647f92, 4.46, 1.825, 1.62, 1455, 4920, .58, 0],
+  ['Corolla Cross', 'Pakistan-market hybrid crossover', 0x647f92, 4.46, 1.825, 1.62, 1455, 4920, .58, 0],
+  ['Pak Suzuki Alto 660', 'Pakistan-market compact hatchback', 0xc8ced4, 3.395, 1.475, 1.49, 670, 3000, .66, 0],
 ] as const;
+export const playableCarModels=['aurum','vesper','iota','sovereign','timber','cinder','flux','ridge','havoc','meridian','corolla-cross','pak-suzuki-alto'] as const;
+export const trafficModels=['traffic-roadster','traffic-hatch','traffic-suv','traffic-pickup'] as const;
+export const parkedModels=[
+  ['parked-estate','parked-taxi','parked-classic'],
+  ['parked-minivan','parked-van','parked-patrol'],
+  ['parked-limo','parked-response','parked-shuttle']
+] as const;
+export function fleetChassis(id:number) {
+  const [name,,color,length,width,catalogHeight]=cars[id];
+  const height=id===0?1.45:catalogHeight;
+  const tall=[3,4,7].includes(id);
+  const radius=id===11?.281:tall?.39:.345;
+  const tireWidth=id===11?.145:[1,5,8].includes(id)?.256:.235;
+  const axle=id===11?1.23:id===10?1.32:length*(tall?.324:.309);
+  const track=id===11?.653:width*.5-tireWidth*.45;
+  return {name,color,length,width,height,radius,tireWidth,axle,track,bodyLift:id===11?.064:0,driverSide:id>=10?-1:1};
+}
 export const maps = ['Driving Academy','Modern City','Shopping Mall','Airport Parking','Mountain Parking'];
 export const modes = ['Career','Free Drive','Parking Challenges','Time Trials','Precision Parking','Night Parking'];
 export const lessons = ['Straight Parking','Reverse Bay','Parallel Parking','Angled Approach','Narrow Bay','Cone Slalom','Offset Entry','Tight Turn','Cross-Lot Transfer','Expert Parking'];
@@ -42,7 +60,7 @@ export const controls = {
 export type Action = keyof typeof controls;
 export type Custom = {color: string; matte: boolean; wheel: number; tint: number; ride: number; plate: string; upgrade: number};
 export const defaultCustom = (id: number): Custom => ({
-  color: '#' + cars[id][2].toString(16).padStart(6,'0'), matte: false, wheel: 0, tint: .42, ride: 0, plate: id===0?'PARKSHIFT':'PS ' + String(id + 1).padStart(3,'0'), upgrade: 0
+  color: '#' + cars[id][2].toString(16).padStart(6,'0'), matte: false, wheel: 0, tint: .42, ride: 0, plate: id===0?'PARKSHIFT':id===10?'BXD 626':id===11?'LEA 660':'PS ' + String(id + 1).padStart(3,'0'), upgrade: 0
 });
 type Result = {stars: number; time: number};
 export const save = {

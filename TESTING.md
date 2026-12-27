@@ -34,8 +34,8 @@ The 50-level sweep uses controlled parking poses to exercise the actual footprin
 | Area | Status |
 | --- | --- |
 | Licensed player sedan | Blender-processed artist mesh with separately rendered wheels and interior, fitted to the existing Rapier chassis. Three local Meshopt-compressed GLBs use 16,475, 35,937 and 113,231 triangles with four wheel instances. |
-| Fleet | Eleven selectable cars use licensed source meshes, including Parkshift's Corolla Cross adaptation. The traffic pool uses four individual variants and the three parking maps use nine individual parked variants. The new models use PBR paint and existing HDRI lighting, with PCF soft shadows on the quality presets that enable shadow maps. |
-| Driving feedback | A custom speed and RPM cluster displays live speed, gear and signals. Existing collision events display a brief flash and apply cosmetic paint scuffs. The vehicle reset clears the damage visuals. |
+| Fleet | Twelve selectable cars use licensed source meshes, including Parkshift's Corolla Cross and Pak Suzuki Alto adaptations. The traffic pool uses four individual variants and the three parking maps use nine individual parked variants. The new models use PBR paint and existing HDRI lighting, with PCF soft shadows on the quality presets that enable shadow maps. |
+| Driving feedback | A custom speed and RPM cluster displays live speed, gear and signals. Existing collision events apply alpha-masked paint scuffs, a brief flash, and a shader-driven burst of GPU sparks. Manual vehicle reset clears the damage visuals. |
 | Surfaces and foliage | Local PBR scans, Blender-processed broadleaf geometry nearby, instanced foliage impostors farther away, and KTX2 on compatible hardware with WebP fallback. Existing course collision and mission coordinates were retained. |
 | Lighting and weather | Photographic HDRI reflections, six times of day, five weather settings, rain, wet road response, tire spray, windshield effects, and night lights. |
 | Course presentation | Blender-exported barriers, lamps, benches, flowers, and a lazy-loaded Downtown façade kit. Instanced groups are split spatially for culling. |

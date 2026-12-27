@@ -1,15 +1,7 @@
 import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
-import {cars,type Custom,type Preset} from './catalog';
-
-const playable = ['', 'vesper', 'iota', 'sovereign', 'timber', 'cinder', 'flux', 'ridge', 'havoc', 'meridian', 'corolla-cross'];
-export const trafficModels = ['traffic-roadster', 'traffic-hatch', 'traffic-suv', 'traffic-pickup'];
-export const parkedModels = [
-  ['parked-estate', 'parked-taxi', 'parked-classic'],
-  ['parked-minivan', 'parked-van', 'parked-patrol'],
-  ['parked-limo', 'parked-response', 'parked-shuttle']
-];
+import {fleetChassis,playableCarModels,type Custom,type Preset} from './catalog';
 const wheelNames = ['Wheel_00', 'Wheel_01', 'Wheel_20', 'Wheel_21'];
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const requests = new Map<string, Promise<T.Group>>();
@@ -27,7 +19,7 @@ function load(name: string) {
 
 const modelFile = (key: string, preset: Preset, lite: boolean) =>
   key + (lite || preset === 'low' ? '-lite' : '-detail');
-export const prepareFleet = (id: number, preset: Preset) => load(modelFile(playable[id], preset, false));
+export const prepareFleet = (id: number, preset: Preset) => load(modelFile(playableCarModels[id], preset, false));
 
 function plate(label: string) {
   const canvas = document.createElement('canvas');
@@ -55,6 +47,34 @@ const indicatorGeometry = new T.PlaneGeometry(.069, .026);
 const lightMaterial = (color: number, emissive: number, emissiveIntensity: number) =>
   new T.MeshStandardMaterial({color, emissive, emissiveIntensity, roughness: .3});
 
+function paintNormalMap() {
+  const size=64;
+  const bytes=new Uint8Array(size*size*4);
+  const heights=new Float32Array(size*size);
+  let seed=8192;
+  for(let i=0;i<heights.length;i++){
+    seed=(seed*1664525+1013904223)>>>0;
+    heights[i]=(seed>>>24)/255;
+  }
+  const at=(x:number,y:number)=>heights[((y+size)%size)*size+(x+size)%size];
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    bytes[i]=128+(at(x-1,y)-at(x+1,y))*32;
+    bytes[i+1]=128+(at(x,y-1)-at(x,y+1))*32;
+    bytes[i+2]=255;
+    bytes[i+3]=255;
+  }
+  const map=new T.DataTexture(bytes,size,size);
+  map.wrapS=map.wrapT=T.RepeatWrapping;
+  map.repeat.set(3,3);
+  map.generateMipmaps=true;
+  map.minFilter=T.LinearMipmapLinearFilter;
+  map.magFilter=T.LinearFilter;
+  map.needsUpdate=true;
+  return map;
+}
+const paintNormal=paintNormalMap();
+
 function tintAtlas(material: T.MeshPhysicalMaterial, color: T.Color) {
   material.onBeforeCompile = shader => {
     shader.uniforms.vehiclePaint = {value: color};
@@ -70,16 +90,11 @@ function tintAtlas(material: T.MeshPhysicalMaterial, color: T.Color) {
 }
 
 export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Preset, variant?: string) {
-  const key = variant ?? playable[id];
-  const [, , ,length,width,catalogHeight] = cars[id];
-  const height = id === 0 ? 1.45 : catalogHeight;
-  const tall = [3,4,7].includes(id);
-  const radius = tall ? .39 : .345;
-  const tireWidth = [1,5,8].includes(id) ? .256 : .235;
-  const axle = id === 10 ? 1.32 : length * (tall ? .324 : .309);
-  const track = width * .5 - tireWidth * .45;
+  const key = variant ?? playableCarModels[id];
+  const {length,width,height,radius,tireWidth,axle,track,driverSide,bodyLift} = fleetChassis(id);
   const root = new T.Group();
   const bodyAnchor = new T.Group();
+  bodyAnchor.position.y=bodyLift;
   const cabin = new T.Group();
   cabin.visible = false;
   root.add(bodyAnchor, cabin);
@@ -120,6 +135,10 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
         clearcoatRoughness: .26,
         envMapIntensity: .67
       });
+      if (!lite && original.map) {
+        topcoat.normalMap=paintNormal;
+        topcoat.normalScale.set(.15,.15);
+      }
       if (name === 'PaintAtlas') tintAtlas(topcoat, paint);
       next = topcoat;
     } else if (name === 'Glass') {
@@ -219,7 +238,7 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
     void load('cockpit').then(source => {
       if (disposed) return;
       const fitted = source.clone(true);
-      fitted.scale.set(width / 2.02, height / 1.45, length / 5.03);
+      fitted.scale.set(driverSide*width / 2.02, height / 1.45, length / 5.03);
       fitted.position.set(0, .012, -.025);
       cockpitWheel = fitted.getObjectByName('Cockpit_Steer');
       cabin.add(fitted);
@@ -227,7 +246,7 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
   }
   setDetail(preset);
   return {
-    root, wheels, radius, length, width, height, red, white, reverse, indicators,
+    root, wheels, radius, length, width, height, driverSide, red, white, reverse, indicators,
     brakeLight: undefined, setDetail, setCockpit,
     updateDisplay: (_kmh: number, _gear: string, steer = 0) => {
       if (cockpitWheel) cockpitWheel.rotation.z = -steer * 10;

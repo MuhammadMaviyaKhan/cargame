@@ -3,11 +3,11 @@ import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 import R from '@dimforge/rapier3d-compat';
-import {cars,maps,modes,cameras,levels,controls,save,persist,customization,keyLabel,presets,weatherOptions,daylightOptions,type Action,type Gear,type Level,type Preset} from './catalog';
+import {cars,maps,modes,cameras,levels,controls,save,persist,customization,keyLabel,presets,weatherOptions,daylightOptions,trafficModels,type Action,type Gear,type Level,type Preset} from './catalog';
 import {prepareEnvironment,makeMap,ground,sky,setSky,updateEnvironmentAtmosphere,signalPhase} from './environment';
 import {makeCar,makePhysics,STEP,chassisHeight} from './vehicle';
 import {prepareAurum} from './aurum';
-import {prepareFleet,trafficModels} from './fleet';
+import {prepareFleet} from './fleet';
 import {VehicleDamage} from './damage';
 import {VehicleSound} from './sound';
 import {WeatherEffects,atmospheres,weatherProfiles} from './weather';
@@ -24,6 +24,7 @@ reverseGuide.setAttribute('aria-hidden','true');hud.append(reverseGuide);
 const down=new Set<string>();
 const audio=new VehicleSound();
 const scene=new T.Scene();
+scene.add(damage.sparks);
 const outsideFog=new T.FogExp2(0x9da8a4,.012);
 const sunDirection=new T.Vector3();
 const camera=new T.PerspectiveCamera(54,1,.075,250);
@@ -247,9 +248,9 @@ function changeGear(next:Gear) {
   if((next==='P'&&speed>1)||(next==='R'&&signedSpeed>.75)||(next==='D'&&signedSpeed<-.75)){toast('Slow down before shifting');return;}
   gear=next;audio.tone(280,.09,.08,'triangle',115);
 }
-function resetVehicle() {
+function resetVehicle(repair=true) {
   if(!active())return;
-  damage.reset();
+  if(repair)damage.reset();
   physical.body.setTranslation(initial,true);
   physical.body.setRotation({x:0,y:0,z:0,w:1},true);
   physical.body.setLinvel({x:0,y:0,z:0},true);physical.body.setAngvel({x:0,y:0,z:0},true);
@@ -369,10 +370,11 @@ function tick(dt:number) {
         count++;
       }
     });
-    if(count)point.divideScalar(count).sub(p).applyQuaternion(q.clone().invert()).y+=chassisHeight;
-    damage.hit(point,T.MathUtils.clamp((force-380)/3900,0,1));
+    const impact=count?point.clone().divideScalar(count):point.clone().applyQuaternion(q).add(p);
+    if(count)point.copy(impact).sub(p).applyQuaternion(q.clone().invert()).y+=chassisHeight;
+    damage.hit(point,impact,T.MathUtils.clamp((force-380)/3900,0,1));
   });
-  if(p.y<yAt(p.z)+.025||p.y>yAt(p.z)+6||Math.abs(p.x)>52||p.z>70||p.z<-53){resetVehicle();return;}
+  if(p.y<yAt(p.z)+.025||p.y>yAt(p.z)+6||Math.abs(p.x)>52||p.z>70||p.z<-53){resetVehicle(false);return;}
   lookRay.set(heading.x,0,heading.z).normalize().multiplyScalar(gear==='R'?-1:1);
   pivot.copy(p).addScaledVector(lookRay,car.length*.48);pivot.y+=.14;
   sensorDistance=rayDistance(pivot,lookRay,5);
@@ -444,7 +446,7 @@ function cameraUpdate(dt:number,alpha:number,snap=false) {
     cameraGoal.copy(heading).applyAxisAngle(up,rp).multiplyScalar(-(5.37+chasePull)*zoom).add(base);cameraGoal.y+=1.90;
     cameraFocus.addScaledVector(heading,8.5);cameraFocus.y+=.68;
   } else if(chosen===1){
-    cameraGoal.copy(base).addScaledVector(heading,.014);cameraGoal.x+=heading.z*.35;cameraGoal.z-=heading.x*.35;cameraGoal.y+=car.height*.82;
+    cameraGoal.copy(base).addScaledVector(heading,.014);cameraGoal.x+=heading.z*.35*car.driverSide;cameraGoal.z-=heading.x*.35*car.driverSide;cameraGoal.y+=car.height*.82;
     cameraFocus.copy(heading).applyAxisAngle(up,rp).multiplyScalar(14).add(cameraGoal);cameraFocus.y-=1.18;
   } else if(chosen===2){
     cameraGoal.copy(heading).multiplyScalar(car.length*.31).add(base);cameraGoal.y+=car.height*.76;
@@ -796,7 +798,7 @@ async function boot() {
         photoView=view;cameraId=view==='interior'?1:0;orbit=0;zoom=1;hud.hidden=!!view;
         cameraUpdate(0,1,true);
       },
-      visual:()=>({roots:car.root.children.length,preset:save.preset,lights:lights,brake:car.brakeLight?.emissiveIntensity,tail:car.red.emissiveIntensity,reverse:car.reverse.emissiveIntensity,indicator:car.indicators.map(item=>item.emissiveIntensity),ride:car.wheels.map(w=>w.steer.position.y),triangles:renderer.info.render.triangles,carTriangles:car.countVisualTriangles(),carModel:car.assetModel(),trafficModels:traffic.map(item=>item.model.assetModel()),hdrLighting:scene.environment===daylightReflections.texture,softShadows:renderer.shadowMap.enabled&&renderer.shadowMap.type===T.PCFShadowMap,weather:save.weather,daylight:save.daylight,assets:assetCounts(),environment:environment.assetState()})
+      visual:()=>({roots:car.root.children.length,preset:save.preset,lights:lights,brake:car.brakeLight?.emissiveIntensity,tail:car.red.emissiveIntensity,reverse:car.reverse.emissiveIntensity,indicator:car.indicators.map(item=>item.emissiveIntensity),ride:car.wheels.map(w=>w.steer.position.y),triangles:renderer.info.render.triangles,carTriangles:car.countVisualTriangles(),carModel:car.assetModel(),trafficModels:traffic.map(item=>item.model.assetModel()),hdrLighting:scene.environment===daylightReflections.texture,softShadows:renderer.shadowMap.enabled&&renderer.shadowMap.type===T.PCFShadowMap,gpuSparks:damage.sparks.geometry.getAttribute('seed').count,weather:save.weather,daylight:save.daylight,assets:assetCounts(),environment:environment.assetState()})
     }});
   }
   monitorAt=performance.now();requestAnimationFrame(frame);
