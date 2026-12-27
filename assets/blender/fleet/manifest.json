@@ -296,5 +296,40 @@
       "Wheel_20",
       "Wheel_21"
     ]
+  },
+  {
+    "id": "nightjar",
+    "source": "assets/source/fleet/comrade1280/models/coupe.fbx + assets/source/vehicle.glb",
+    "triangles": 15894,
+    "parts": [
+      "BodyShell",
+      "BrakeLensLeft",
+      "BrakeLensRight",
+      "Caliper",
+      "DiffuserFin",
+      "DiffuserFin.001",
+      "DiffuserFin.002",
+      "DiffuserFin.003",
+      "FrontSplitter",
+      "Glass",
+      "Headlamps",
+      "IndicatorLensLeft",
+      "IndicatorLensRight",
+      "RearDiffuser",
+      "RearSpoiler",
+      "ReverseLensLeft",
+      "ReverseLensRight",
+      "Sill",
+      "Sill.001",
+      "TailLamps",
+      "Wheel_00",
+      "Wheel_01",
+      "Wheel_20",
+      "Wheel_21",
+      "WingEndplate",
+      "WingEndplate.001",
+      "WingStay",
+      "WingStay.001"
+    ]
   }
 ]

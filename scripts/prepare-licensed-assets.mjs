@@ -9,6 +9,8 @@ import sharp from 'sharp';
 const codecs={'meshopt.encoder':MeshoptEncoder,'meshopt.decoder':MeshoptDecoder};
 await Promise.all([MeshoptEncoder.ready,MeshoptDecoder.ready,MeshoptSimplifier.ready]);
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(codecs);
+const scansOnly=process.argv.includes('--photoscans');
+const scans=['boulder','moss-rocks'];
 mkdirSync('public/models/licensed',{recursive:true});
 
 function count(mesh) {
@@ -51,7 +53,7 @@ function fitChassis(document){
   steering.setTranslation([x,y*heightScale,fitZ(z)[0]]);
 }
 const results=[];
-for(const {name,ratio,error,size,range} of profiles){
+for(const {name,ratio,error,size,range} of scansOnly?[]:profiles){
   const source=existsSync('assets/blender/aurum.glb')?'assets/blender/aurum.glb':'assets/source/vehicle.glb';
   const document=await io.read(source);
   fitChassis(document);
@@ -66,17 +68,21 @@ for(const {name,ratio,error,size,range} of profiles){
   console.log(name,triangles+' triangles',Math.round(binary.byteLength/1024)+' KiB');
 }
 mkdirSync('public/models/blender',{recursive:true});
-for(const name of ['barrier','lamp','bench','apartments','broadleaf','flowers']){
+for(const name of scansOnly?scans:['barrier','lamp','bench','apartments','broadleaf','flowers',...scans]){
   const source='assets/blender/'+name+'.glb';
-  if(!existsSync(source))continue;
+  if(!existsSync(source)){
+    if(scansOnly)throw new Error('Export the Blender source for '+name+' first');
+    continue;
+  }
   const prop=await io.read(source);
   const ratio={barrier:.29,lamp:.59,apartments:.30,flowers:.67}[name];
   if(ratio)await prop.transform(simplify({simplifier:MeshoptSimplifier,ratio,error:.036,lockBorder:false}));
-  await prop.transform(prune(),textureCompress({encoder:sharp,targetFormat:'webp',quality:81,resize:[768,768]}),meshopt({encoder:MeshoptEncoder,level:'high'}));
+  await prop.transform(prune(),textureCompress({encoder:sharp,targetFormat:'webp',quality:scans.includes(name)?87:81,resize:[768,768]}),meshopt({encoder:MeshoptEncoder,level:'high'}));
   const binary=await io.writeBinary(prop);
   writeFileSync('public/models/blender/'+name+'.glb',binary);
   console.log('Blender asset',name,Math.round(binary.byteLength/1024)+' KiB');
 }
+if(scansOnly)process.exit(0);
 
 function bc3Image(file) {
   const bytes=readFileSync(file);

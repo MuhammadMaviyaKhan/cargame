@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import type {Custom,Gear,Preset} from './catalog';
+import {applyMetallicFlakes} from './carPaint';
 
 type Detail=0|1|2;
 type Part={body:T.Object3D;wheel:T.Object3D;steering:T.Object3D;triangles:number};
@@ -65,20 +66,6 @@ function physical(original:T.MeshStandardMaterial) {
   material.defines={...uniforms,STANDARD:'',PHYSICAL:''};
   return material;
 }
-function flakeMap() {
-  const {context,texture}=textureCanvas(64,64);
-  const pixels=context.createImageData(64,64);
-  let seed=6451;
-  for(let i=0;i<pixels.data.length;i+=4){
-    seed=(seed*1664525+1013904223)>>>0;
-    pixels.data.set([128+(seed%7)-3,128+((seed>>>9)%7)-3,255,255],i);
-  }
-  context.putImageData(pixels,0,0);
-  texture.colorSpace=T.NoColorSpace;texture.wrapS=texture.wrapT=T.RepeatWrapping;
-  texture.repeat.set(22,22);texture.needsUpdate=true;
-  return texture;
-}
-const flakes=flakeMap();
 const brakeShape=new T.Shape();
 brakeShape.moveTo(-.070,-.060);brakeShape.quadraticCurveTo(-.086,.035,-.038,.071);
 brakeShape.lineTo(.027,.052);brakeShape.quadraticCurveTo(.068,.040,.062,-.007);
@@ -147,8 +134,9 @@ export function makeAurum(tune:Custom,preset:Preset,lite=false) {
         if(original.name===materialNames.paint){
           material.map=null;material.metalnessMap=null;material.roughnessMap=null;
           material.color.set(tune.color);material.metalness=tune.matte?.14:.40;material.roughness=tune.matte?.69:.37;
-          material.clearcoat=tune.matte?.04:.72;material.clearcoatRoughness=.27;material.clearcoatNormalMap=flakes;
-          material.clearcoatNormalScale.set(.13,.13);material.envMapIntensity=.60;
+          material.clearcoat=tune.matte?.04:.72;material.clearcoatRoughness=.23;material.clearcoatNormalMap=null;
+          material.envMapIntensity=.60;
+          if(!lite&&!tune.matte)applyMetallicFlakes(material);
           material.side=T.DoubleSide;
         }
         if(original.name==='Glass_ext'||original.name==='Glass_ext-tinted'){

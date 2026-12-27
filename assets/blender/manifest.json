@@ -169,6 +169,56 @@
           "materials": 1
         }
       ]
+    },
+    {
+      "asset": "boulder",
+      "source": "assets/source/polyhaven/boulder_01/boulder_01_1k.gltf",
+      "output": "assets/blender/boulder.glb",
+      "triangles": 4800,
+      "dimensions_m_blender_axes": [
+        1.2835,
+        1.8293,
+        0.9993
+      ],
+      "meshes": [
+        {
+          "name": "boulder_01",
+          "polygons": 4800,
+          "uv_layers": 1,
+          "materials": 1
+        }
+      ]
+    },
+    {
+      "asset": "moss-rocks",
+      "source": "assets/source/polyhaven/rock_moss_set_01/rock_moss_set_01_1k.gltf",
+      "output": "assets/blender/moss-rocks.glb",
+      "triangles": 2997,
+      "dimensions_m_blender_axes": [
+        7.9813,
+        6.6854,
+        1.4829
+      ],
+      "meshes": [
+        {
+          "name": "MossRock1",
+          "polygons": 1319,
+          "uv_layers": 1,
+          "materials": 1
+        },
+        {
+          "name": "MossRock2",
+          "polygons": 599,
+          "uv_layers": 1,
+          "materials": 1
+        },
+        {
+          "name": "MossRock3",
+          "polygons": 1079,
+          "uv_layers": 1,
+          "materials": 1
+        }
+      ]
     }
   ]
 }

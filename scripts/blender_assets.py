@@ -5,6 +5,7 @@ import re
 import sys
 from pathlib import Path
 
+import bmesh
 import bpy
 from mathutils import Matrix, Vector
 
@@ -16,6 +17,8 @@ PROPS = {
     "apartments": ("modular_urban_apartments_facade", 6500),
     "broadleaf": ("tree_small_02", 14500),
     "flowers": ("flower_empodium", 3800),
+    "boulder": ("boulder_01", 4800),
+    "moss-rocks": ("rock_moss_set_01", 1000),
 }
 
 
@@ -90,6 +93,15 @@ def ground_origin(objects):
     for obj in objects:
         obj.matrix_world = offset @ obj.matrix_world
     bpy.context.view_layer.update()
+
+
+def weld_scan(obj):
+    # The exported photogrammetry mesh duplicates vertices along seams.
+    mesh = bmesh.new()
+    mesh.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(mesh, verts=list(mesh.verts), dist=.0001)
+    mesh.to_mesh(obj.data)
+    mesh.free()
 
 
 def show_inventory(name, objects):
@@ -176,9 +188,18 @@ def prepare(name, root, output, inspect):
         objects = facade_parts(PROPS[name][1])
     elif name == "broadleaf":
         objects = tree_parts(objects)
+    elif name == "moss-rocks":
+        objects = [bpy.data.objects[f"rock_moss_set_01_rock{i:02}"] for i in (1, 3, 6)]
+        isolate(objects)
+        budget(objects, PROPS[name][1] * len(objects))
+        for index, obj in enumerate(objects, 1):
+            obj.name = f"MossRock{index}"
     else:
         objects = component("flower_empodium_a_LOD0") if name == "flowers" else lod_parts(objects)
         isolate(objects)
+        if name == "boulder":
+            for obj in objects:
+                weld_scan(obj)
         budget(objects, PROPS[name][1])
         ground_origin(objects)
     for obj in objects:

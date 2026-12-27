@@ -15,8 +15,9 @@ mkdirSync(output,{recursive:true});
 
 const playable=new Set(playableCarModels.slice(1));
 const manifest=JSON.parse(readFileSync(intermediate+'/manifest.json','utf8'));
+const selected=new Set(process.argv.slice(2));
 const bodyAtlases={
-  vesper:'CoupeBlue',iota:'HatchbackYellow',sovereign:'SUVBlack',timber:'PickupGreen',
+  vesper:'CoupeBlue',nightjar:'CoupeBlue',iota:'HatchbackYellow',sovereign:'SUVBlack',timber:'PickupGreen',
   ridge:'OffroadGreen',meridian:'SedanYellow','parked-estate':'WagonBlue','parked-minivan':'MinivanRed',
   'corolla-cross':'SUVBlack','pak-suzuki-alto':'HatchbackYellow'
 };
@@ -34,8 +35,10 @@ async function colorMask(name) {
   return sharp(data,{raw:{width,height,channels:4}}).png().toBuffer();
 }
 
-const records=[];
+const records=selected.size?JSON.parse(readFileSync(intermediate+'/runtime-models.json','utf8'))
+  .filter(model=>!selected.has(model.id)):[];
 for(const model of manifest){
+  if(selected.size&&!selected.has(model.id))continue;
   const mask=bodyAtlases[model.id]?await colorMask(bodyAtlases[model.id]):null;
   for(const tier of playable.has(model.id)?['detail','lite']:['lite']){
     const detail=tier==='detail';
@@ -58,6 +61,7 @@ for(const model of manifest){
 }
 
 // Reuse just the licensed interior surfaces and steering wheel in exterior-only models.
+if(!selected.size){
 const cockpit=await io.read('assets/blender/aurum.glb');
 const body=cockpit.getRoot().listNodes().find(node=>node.getName()==='Body');
 const trim=body.getMesh();
@@ -70,6 +74,7 @@ await cockpit.transform(prune());
 await cockpit.transform(simplify({simplifier:MeshoptSimplifier,ratio:.60,error:.008,lockBorder:true}),
   textureCompress({encoder:sharp,targetFormat:'webp',quality:79,resize:[512,512]}),meshopt({encoder:MeshoptEncoder,level:'high'}));
 await io.write(output+'/cockpit.glb',cockpit);
+}
 writeFileSync(intermediate+'/runtime-models.json',JSON.stringify(records,null,2)+'\n');
 const layout=[
   ...playableCarModels.map((model,id)=>({model,role:'Playable',label:fleetChassis(id).name,...fleetChassis(id)})),

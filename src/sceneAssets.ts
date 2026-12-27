@@ -9,7 +9,12 @@ const sharedNames=['barrier','lamp','bench','flowers'] as const;
 type Shared=typeof sharedNames[number]|'broadleaf';
 const shared:Partial<Record<Shared,SceneModel>>={};
 const loads=new Map<string,Promise<T.Group>>();
+export const cityModelNames=['Tower','Spire','Shops','Warehouse','Garage','Station','Crane','Container','BridgeTower'] as const;
+export type CityModelName=typeof cityModelNames[number];
+export type CityModels=Record<CityModelName,{detail:SceneModel;lite:SceneModel}>;
+let cityKit:Promise<CityModels>|undefined;
 let district:Promise<Record<'entry'|'window'|'cornice',SceneModel>>|undefined;
+let photoscans:Promise<{boulder:SceneModel;mossRocks:SceneModel[]}>|undefined;
 
 function load(name:string) {
   let requested=loads.get(name);
@@ -65,6 +70,18 @@ export async function prepareSceneModels(preset:Preset) {
 }
 export const sceneModel=(name:Shared)=>shared[name];
 
+export function loadCityKit() {
+  cityKit??=load('afterglow-city').then(scene=>{
+    function model(name:string) {
+      const node=scene.getObjectByName(name);
+      if(!node)throw new Error('Afterglow Blender model missing: '+name);
+      return normalize(node);
+    }
+    return Object.fromEntries(cityModelNames.map(name=>[name,{detail:model(name+'Detail'),lite:model(name+'Lite')}])) as CityModels;
+  }).catch(error=>{cityKit=undefined;throw error;});
+  return cityKit;
+}
+
 export function loadDistrict() {
   district??=load('apartments').then(scene=>{
     const template=(name:string)=>{
@@ -75,6 +92,18 @@ export function loadDistrict() {
     return {entry:template('ApartmentEntry'),window:template('ApartmentWindow'),cornice:template('ApartmentCornice')};
   }).catch(error=>{district=undefined;throw error;});
   return district;
+}
+
+export function loadPhotoscans() {
+  photoscans??=Promise.all([load('boulder'),load('moss-rocks')]).then(([boulder,moss])=>{
+    const mossRocks=[1,2,3].map(index=>{
+      const node=moss.getObjectByName('MossRock'+index);
+      if(!node)throw new Error('Missing scanned moss rock '+index);
+      return normalize(node);
+    });
+    return {boulder:normalize(boulder),mossRocks};
+  }).catch(error=>{photoscans=undefined;throw error;});
+  return photoscans;
 }
 
 export function assetCounts() {

@@ -192,6 +192,22 @@
     "driverSide": -1
   },
   {
+    "model": "nightjar",
+    "role": "Playable",
+    "label": "Nightjar R",
+    "name": "Nightjar R",
+    "color": 2386049,
+    "length": 4.52,
+    "width": 2.01,
+    "height": 1.27,
+    "radius": 0.345,
+    "tireWidth": 0.256,
+    "axle": 1.39668,
+    "track": 0.8462799999999999,
+    "bodyLift": 0,
+    "driverSide": 1
+  },
+  {
     "model": "traffic-roadster",
     "role": "Traffic",
     "label": "traffic-roadster",
