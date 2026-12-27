@@ -1,0 +1,10 @@
+.agents/
+.env*
+.git/
+.tools/
+.vercel/
+assets/
+dist/
+node_modules/
+screenshots/
+tests/
