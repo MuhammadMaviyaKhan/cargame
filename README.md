@@ -1,5 +1,9 @@
 # PARKSHIFT 3D
 
+Open **Main Menu → Afterglow Preview** to drive the Nightjar R through the city at sunset. Open **Settings → Paint color** in the preview to customize the coupe. Low uses direct ACES rendering and the lite car GLB. Medium and High use the detail GLB and add bloom and color grading on supported GPUs. Choose **Parking Career** from the preview menu to resume the saved parking mission.
+
+In Afterglow Preview, follow the four-lane road north through Downtown, Industrial and Harbor to Skyline Bridge and Northline Fuel. **M** opens the route map, with a landmark for each district. Afterglow uses its own city layout and keeps parking mission progress separate.
+
 The playable, traffic, and parked fleets use licensed artist meshes processed in Blender. Open [the editable fleet scene](assets/blender/parkshift-fleet.blend) to inspect all 25 cars. To regenerate the non-Aurum GLBs, run Blender 4.5 in background mode with `--factory-startup --disable-autoexec --python-exit-code 1 --python scripts/blender_fleet.py`, then run `node scripts/prepare-fleet.mjs`. Run Blender in background mode with `--python scripts/blender_garage.py` to rebuild the editable scene from the intermediate GLBs. [Fleet sources and attribution](ASSET_LICENSES.md)
 
 PARKSHIFT 3D is a browser parking simulator with a fixed-step Rapier vehicle controller, five courses, 50 missions, local progression, and a real-time garage.
@@ -32,6 +36,10 @@ Settings includes four graphics presets, camera field of view, five weather choi
 ## Rebuild the Blender assets
 
 The game loads the exported GLBs directly. For asset authoring, the workspace has a verified portable [Blender 4.5 LTS](https://download.blender.org/release/Blender4.5/) copy under `.tools/blender`. The downloadable inputs and attribution are documented in [ASSET_LICENSES.md](ASSET_LICENSES.md).
+
+The Nightjar needs the Aurum intermediate from `scripts/blender_assets.py` and the Vesper intermediate from `scripts/blender_fleet.py -- vesper`. With both present, run Blender in background mode with `--python scripts/blender_coupe.py`, then run `node scripts/prepare-fleet.mjs nightjar` to package the detail and lite GLBs.
+
+To regenerate the Afterglow city kit, run Blender in background mode with `--python scripts/blender_city.py`, then run `node scripts/prepare-city.mjs`. The kit loads only when Afterglow opens. Run `node tests/city.mjs` to drive the route in desktop Chromium and verify the return to Parking Career.
 
 ```powershell
 $blender = (Get-ChildItem '.tools/blender' -Filter blender.exe -File -Recurse | Select-Object -First 1).FullName

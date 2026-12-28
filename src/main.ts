@@ -3,16 +3,23 @@ import * as T from 'three';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 import R from '@dimforge/rapier3d-compat';
-import {cars,maps,modes,cameras,levels,controls,save,persist,customization,keyLabel,presets,weatherOptions,daylightOptions,trafficModels,type Action,type Gear,type Level,type Preset} from './catalog';
-import {prepareEnvironment,makeMap,ground,sky,setSky,updateEnvironmentAtmosphere,signalPhase} from './environment';
+import {cars,maps,modes,cameras,levels,controls,save,persist,customization,keyLabel,presets,weatherOptions,daylightOptions,trafficModels,NIGHTJAR_ID,type Action,type Gear,type Level,type Preset,isDriveGear,gearRatio} from './catalog';
+import {prepareEnvironment,makeMap,ground,sky,setSky,updateEnvironmentAtmosphere,signalPhase,citySurfaces} from './environment';
 import {makeCar,makePhysics,STEP,chassisHeight} from './vehicle';
 import {prepareAurum} from './aurum';
+import {preparePlayerCar} from './playerCar';
 import {prepareFleet} from './fleet';
 import {VehicleDamage} from './damage';
 import {VehicleSound} from './sound';
 import {WeatherEffects,atmospheres,weatherProfiles} from './weather';
-import {assetCounts} from './sceneAssets';
-import {element as el,hudMarkup,icon,drawGauge} from './ui';
+import {assetCounts,loadCityKit,type CityModels} from './sceneAssets';
+import {element as el,hudMarkup,icon,updateTachometer} from './ui';
+import {AfterglowPass,loadAfterglowSky,type AfterglowSky} from './afterglow';
+import {makeAfterglowCity} from './afterglowCity';
+import {cityHeight,cityRoad,citySpawn,districtAt,drawCityMap} from './cityRoute';
+
+const AFTERGLOW_MODE=modes.length;
+const afterglowCourse=10;
 
 el('app').innerHTML=hudMarkup;
 const hud=el('hud');
@@ -73,6 +80,10 @@ const room=new RoomEnvironment();
 const pmrem=new T.PMREMGenerator(renderer);
 const reflections=pmrem.fromScene(room,.04);
 let daylightReflections:T.WebGLRenderTarget;
+let afterglowSky:AfterglowSky|undefined,afterglowPass:AfterglowPass|undefined;
+let afterglowModels:CityModels|undefined;
+let openingAfterglow=false;
+const afterglowBloomSupported=renderer.extensions.has('EXT_color_buffer_float');
 scene.environment=reflections.texture;
 scene.environmentIntensity=.62;
 pmrem.dispose();room.dispose();
@@ -86,6 +97,7 @@ let level:Level=levels[save.level]??levels[0];
 let mode=0, cameraId=0, panel='', previewCar=save.car, selectorMap=level.map;
 let gear:Gear='D', ignition=true, lights=false, signal=0, steer=0, throttle=0, brake=0;
 let elapsed=0, hits=0, penalty=0, dwell=0, speed=0, signedSpeed=0, completed=false, timedOut=false, started=false, frozen=false, sensorDistance=99, activeBay=false;
+let speedUnit:'kmh'|'mph'='kmh', nitro=0, handbrakeLevel=0;
 let stars=0, reward=0, lastImpact=-999, lastBeep=0, lastTick=-1, pauseTime=0;
 let sceneIsGarage=false, lastAt=0, accumulator=0, hudAt=0, mapAt=0, scale=1, fps=60, monitorAt=0, frameCount=0;
 let orbit=0, zoom=1, garageEpoch=0, dragX:number|null=null, toastTimer=0, captureBinding:Action|null=null;
@@ -100,12 +112,15 @@ function toast(message:string) {
   toastTimer=window.setTimeout(()=>node.hidden=true,1800);
 }
 const active=()=>!panel&&!completed&&!timedOut&&!sceneIsGarage;
-const yAt=(z:number)=>ground(level.map,z);
-const night=()=>mode===5||save.daylight===5;
-const free=()=>mode===1;
+const afterglow=()=>mode===AFTERGLOW_MODE;
+const afterglowWorld=()=>afterglow()&&!sceneIsGarage;
+const yAt=(z:number)=>afterglowWorld()?cityHeight(z):ground(level.map,z);
+const night=()=>!afterglow()&&(mode===5||save.daylight===5);
+const free=()=>mode===1||afterglow();
+const currentWeather=()=>weatherProfiles[afterglowWorld()?0:save.weather]??weatherProfiles[0];
 const precision=()=>mode===4;
 const timeLabel=(s:number)=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(Math.floor(s%60)).padStart(2,'0');
-const maxScale=(preset:Preset)=>preset==='low'?.70:preset==='medium'?.92:preset==='high'?1:1.12;
+const maxScale=(preset:Preset)=>preset==='low'?.70:preset==='medium'?(afterglowWorld()?.84:.92):preset==='high'?1:1.12;
 
 function resize() {
   camera.aspect=innerWidth/Math.max(1,innerHeight);camera.updateProjectionMatrix();
@@ -131,6 +146,24 @@ function updateReverseGuide(visible:boolean) {
 }
 
 function updateAtmosphere(time:number) {
+  if(afterglowWorld()&&afterglowSky){
+    renderer.shadowMap.enabled=save.preset!=='low';
+    sunDirection.copy(afterglowSky.sun);
+    updateEnvironmentAtmosphere(time,0,.94,sunDirection,0,save.preset,true);
+    sun.position.copy(sun.target.position).addScaledVector(sunDirection,61);
+    sun.color.set(0xffb16a);
+    sun.intensity=2.65;
+    hemi.color.set(0xb8d4ff);
+    hemi.groundColor.set(0x847267);
+    hemi.intensity=.91;
+    bounce.intensity=.36;
+    outsideFog.color.set(0xae9685);
+    outsideFog.density=.0085;
+    scene.environmentIntensity=.59;
+    environment.updateLighting(false,elapsed,car.root.position);
+    weatherEffects.update(time,0,car.root.position,false,save.preset,false);
+    return;
+  }
   const place=sceneIsGarage?0:mode===5?5:save.daylight;
   const atmosphere=atmospheres[place]??atmospheres[0];
   const weather=weatherProfiles[sceneIsGarage?0:save.weather]??weatherProfiles[0];
@@ -142,6 +175,8 @@ function updateAtmosphere(time:number) {
   sun.position.copy(sun.target.position).addScaledVector(sunDirection,45);
   sun.color.set(afterDark?0x8ba3d5:sceneIsGarage?0xffe1c3:atmosphere.warmth>.48?0xffc48e:0xffe6c7);
   sun.intensity=sceneIsGarage?1.6:atmosphere.light*(1-weather.clouds*.66);
+  hemi.color.set(0xe2ebed);
+  hemi.groundColor.set(0xa7a184);
   hemi.intensity=sceneIsGarage?2.05:atmosphere.hemisphere*(1-weather.clouds*.24);
   bounce.intensity=afterDark?.09:.38*(1-weather.clouds*.42);
   outsideFog.color.set(atmosphere.fog);
@@ -160,6 +195,7 @@ function applyGraphics() {
   scene.environmentIntensity=night()&&!sceneIsGarage?.27:save.preset==='low'?.44:.68;
   car?.setDetail?.(save.preset);
   environment?.setGraphics(save.preset);
+  if(save.preset==='low'&&afterglowPass){afterglowPass.dispose();afterglowPass=undefined;}
   resize();
 }
 function buildScene(asGarage=false,id=save.car) {
@@ -171,11 +207,16 @@ function buildScene(asGarage=false,id=save.car) {
     world.free();eventQueue.free();
   }
   sceneIsGarage=asGarage;
+  const preview=afterglowWorld();
+  if(!preview&&afterglowPass){afterglowPass.dispose();afterglowPass=undefined;}
+  if(preview)id=NIGHTJAR_ID;
   if(asGarage)garageEpoch=performance.now();
   const current=asGarage?levels[0]:level;
   staticHandles=new Set();
   traffic=[];
-  environment=makeMap(current,save.preset,free(),night()&&!asGarage,precision(),asGarage,mode===2);
+  environment=preview&&afterglowModels
+    ? makeAfterglowCity(save.preset,afterglowModels,citySurfaces)
+    : makeMap(current,save.preset,free(),night()&&!asGarage,precision(),asGarage,mode===2);
   scene.add(environment.root);
   world=new R.World({x:0,y:-9.81,z:0});world.timestep=STEP;
   eventQueue=new R.EventQueue(true);
@@ -184,12 +225,14 @@ function buildScene(asGarage=false,id=save.car) {
     const collider=world.createCollider(R.ColliderDesc.cuboid(o.w*.5,o.h*.5,o.l*.5).setTranslation(o.x,o.y,o.z).setRotation(rot).setFriction(o.road?1.02:.7));
     if(!o.road)staticHandles.add(collider.handle);
   }
-  car=makeCar(id,customization(id),false,save.preset);
-  const spawn=asGarage?{x:0,z:0}:current.start;
-  physical=makePhysics(world,car,id,customization(id),spawn.x,ground(current.map,spawn.z)+.052,spawn.z);
+  const tune=customization(id);
+  car=makeCar(id,tune,false,save.preset);
+  const spawn=asGarage?{x:0,z:0}:preview?citySpawn:current.start;
+  const spawnY=asGarage?ground(current.map,spawn.z):yAt(spawn.z);
+  physical=makePhysics(world,car,id,tune,spawn.x,spawnY+.052,spawn.z);
   scene.add(car.root);
   contact.scale.set(car.width*1.50,car.length*1.15,1);
-  if(!asGarage && free()) {
+  if(!asGarage && mode===1) {
     const count=save.preset==='low'?2:save.preset==='medium'?3:4;
     for(let i=0;i<count;i++){
       const lane=i%2===0?6.6:-6.6;
@@ -201,14 +244,27 @@ function buildScene(asGarage=false,id=save.car) {
     }
   }
   setSky(night()&&!asGarage);
-  scene.environment=asGarage?reflections.texture:daylightReflections.texture;
+  const streetSky=preview?afterglowSky:undefined;
+  sky.visible=!streetSky;
+  scene.background=streetSky?.background??null;
+  scene.backgroundIntensity=streetSky ? .48 : 1;
+  scene.environment=streetSky?.reflections.texture??(asGarage?reflections.texture:daylightReflections.texture);
+  scene.backgroundRotation.set(0,streetSky?.rotation??0,0);
+  scene.environmentRotation.copy(scene.backgroundRotation);
+  const shadowSize=streetSky?26:19;
+  sun.shadow.camera.left=sun.shadow.camera.bottom=-shadowSize;
+  sun.shadow.camera.right=sun.shadow.camera.top=shadowSize;
+  sun.shadow.camera.far=streetSky?124:85;
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.radius=streetSky?3.8:2;
+  renderer.domElement.setAttribute('aria-label',preview?'Interactive 3D street preview':'Interactive 3D parking course');
   scene.environmentIntensity=(night()&&!asGarage)?.27:save.preset==='low'?.44:.68;
   hemi.intensity=asGarage?2.0:night()?.58:1.45;
   sun.intensity=asGarage?1.65:night()?.21:2.25;
   sun.color.set(asGarage?0xffe8d1:night()?0x809bd4:0xffddb1);
   scene.fog=outsideFog;
-  car.root.position.set(spawn.x,ground(current.map,spawn.z),spawn.z);
-  initial.set(spawn.x,ground(current.map,spawn.z)+chassisHeight+.052,spawn.z);
+  car.root.position.set(spawn.x,spawnY,spawn.z);
+  initial.set(spawn.x,spawnY+chassisHeight+.052,spawn.z);
   for(let i=0;i<35;i++) {
     for(let wheel=0;wheel<4;wheel++)physical.rig.setWheelBrake(wheel,65);
     physical.rig.updateVehicle(STEP,undefined,undefined,c=>c.handle!==physical.collider.handle);
@@ -224,28 +280,52 @@ function copyPose() {const a=physical.body.translation(), b=physical.body.rotati
 function mission(newLevel=level.id,newMode=mode) {
   level=levels[newLevel]??levels[0];
   mode=newMode;
-  save.level=level.id;persist();selectorMap=level.map;
+  if(!afterglow()){save.level=level.id;persist();selectorMap=level.map;}
   panel='';overlay.hidden=true;hud.hidden=false;down.clear();
   gear='D';ignition=true;lights=night();signal=0;steer=0;throttle=0;brake=0;elapsed=0;hits=0;penalty=0;dwell=0;speed=0;signedSpeed=0;
   if(import.meta.env.DEV)photoView='';
   lastImpact=-999;lastTick=-1;lastBeep=0;started=free();completed=false;timedOut=false;activeBay=false;sensorDistance=99;pauseTime=0;
   cameraId=0;orbit=0;zoom=1;chasePull=0;accumulator=0;
   buildScene();
-  el('missionIndex').textContent=free()?'FREE DRIVE': 'MISSION '+String(level.id+1).padStart(2,'0')+' / 50';
-  el('missionTitle').textContent=free()?'Explore the Course':level.name;
+  hud.classList.toggle('afterglow-preview',afterglow());
+  el('missionIndex').textContent=afterglow()?'CITY FREE DRIVE':free()?'FREE DRIVE': 'MISSION '+String(level.id+1).padStart(2,'0')+' / 50';
+  el('missionTitle').textContent=afterglow()?'Afterglow':free()?'Explore the Course':level.name;
   el('mapTitle').textContent=maps[level.map];
-  el('modeTitle').textContent=modes[mode];
-  el('objective').textContent=free()?'Explore the grounds and give traffic room to pass.':mode===3?'Park inside the bay before the clock runs out.':level.reverse?'Back into the bay, align with the markings, and shift into Park.':'Drive into the designated bay, stop, and shift into Park.';
+  el('modeTitle').textContent=afterglow()?'Afterglow':modes[mode];
+  el('objective').textContent=afterglow()?'Follow Meridian Avenue to the harbor and cross Skyline Bridge.':free()?'Explore the grounds and give traffic room to pass.':mode===3?'Park inside the bay before the clock runs out.':level.reverse?'Back into the bay, align with the markings, and shift into Park.':'Drive into the designated bay, stop, and shift into Park.';
   el('mapSector').textContent=['ACADEMY','CITY','MALL','TERMINAL','SUMMIT'][level.map];
   for(const [key,action] of [['kThrottle','throttle'],['kLeft','left'],['kBrake','brake'],['kRight','right'],['kReverse','reverse'],['kPark','park']] as const) el(key).textContent=keyLabel(action);
   updateHud(0,true);
 }
+async function openAfterglow(button:HTMLButtonElement) {
+  if(openingAfterglow)return;
+  openingAfterglow=true;
+  button.disabled=true;
+  button.textContent='Loading Afterglow…';
+  try{
+    const [sky,kit]=await Promise.all([loadAfterglowSky(renderer),loadCityKit(),prepareFleet(NIGHTJAR_ID,save.preset)]);
+    afterglowSky=sky;
+    afterglowModels=kit;
+    if(panel==='menu'&&button.isConnected)mission(afterglowCourse,AFTERGLOW_MODE);
+  }catch(error){
+    console.error('Afterglow could not load',error);
+    if(panel==='menu')toast('Afterglow could not load. Try again.');
+  }finally{
+    openingAfterglow=false;
+    if(button.isConnected){
+      button.disabled=false;
+      button.textContent='Afterglow Preview';
+    }
+  }
+}
+
 function isDown(action:Action,alternative?:string) {
   return down.has(save.keys[action]??controls[action][1])||(alternative!==undefined&&down.has(alternative));
 }
 function changeGear(next:Gear) {
   if(next===gear)return;
-  if((next==='P'&&speed>1)||(next==='R'&&signedSpeed>.75)||(next==='D'&&signedSpeed<-.75)){toast('Slow down before shifting');return;}
+  const forward=isDriveGear(next);
+  if((next==='P'&&speed>1)||(next==='R'&&signedSpeed>.75)||(forward&&signedSpeed<-.75)){toast('Slow down before shifting');return;}
   gear=next;audio.tone(280,.09,.08,'triangle',115);
 }
 function resetVehicle(repair=true) {
@@ -254,7 +334,7 @@ function resetVehicle(repair=true) {
   physical.body.setTranslation(initial,true);
   physical.body.setRotation({x:0,y:0,z:0,w:1},true);
   physical.body.setLinvel({x:0,y:0,z:0},true);physical.body.setAngvel({x:0,y:0,z:0},true);
-  dwell=0;penalty++;gear='D';throttle=0;speed=0;
+  dwell=0;penalty++;gear='D';throttle=0;brake=0;steer=0;speed=0;signedSpeed=0;
   copyPose();prev.copy(p);prevQ.copy(q);cameraUpdate(0,0,true);
   toast('Vehicle reset');
 }
@@ -295,10 +375,13 @@ function tick(dt:number) {
   const input=isDown('throttle','ArrowUp')?1:0;
   const braking=isDown('brake','ArrowDown')?1:0;
   const hand=isDown('handbrake');
+  handbrakeLevel=hand?1:0;
+  nitro+=dt*(brake>0.5?2:throttle<0.2?1:-1.5);
+  nitro=Math.max(0,Math.min(1,nitro));
   const steering=(isDown('left','ArrowLeft')?1:0)-(isDown('right','ArrowRight')?1:0);
   if(input||speed>.35||gear!=='D')started=true;
   if(started)elapsed+=dt;
-  const motorized=ignition&&(gear==='D'||gear==='R');
+  const motorized=ignition&&(isDriveGear(gear)||gear==='R');
   throttle=T.MathUtils.damp(throttle,motorized?input:0,input?8:11,dt);
   brake=T.MathUtils.damp(brake,braking,18,dt);
   const turn=steering*physical.maxSteer/(1+speed*.085);
@@ -307,7 +390,7 @@ function tick(dt:number) {
   const force=!motorized||braking||hand||throttle<.006?0:
     physical.torque*throttle*Math.max(0,1-Math.pow(speed/limiting,1.5))*(gear==='R'?-1:1);
   const parked=gear==='P';
-  const {grip,wet}=weatherProfiles[save.weather]??weatherProfiles[0];
+  const {grip,wet}=currentWeather();
   for(let i=0;i<4;i++){
     physical.rig.setWheelSteering(i,i<2?steer:0);
     physical.rig.setWheelEngineForce(i,parked?0:force*.25);
@@ -374,7 +457,10 @@ function tick(dt:number) {
     if(count)point.copy(impact).sub(p).applyQuaternion(q.clone().invert()).y+=chassisHeight;
     damage.hit(point,impact,T.MathUtils.clamp((force-380)/3900,0,1));
   });
-  if(p.y<yAt(p.z)+.025||p.y>yAt(p.z)+6||Math.abs(p.x)>52||p.z>70||p.z<-53){resetVehicle(false);return;}
+  const outside=afterglowWorld()
+    ? p.y<-1.65||Math.abs(p.x)>59||p.z<cityRoad.start-1||p.z>cityRoad.end+1
+    : p.y<yAt(p.z)+.025||p.y>yAt(p.z)+6||Math.abs(p.x)>52||p.z>70||p.z<-53;
+  if(outside){resetVehicle(false);return;}
   lookRay.set(heading.x,0,heading.z).normalize().multiplyScalar(gear==='R'?-1:1);
   pivot.copy(p).addScaledVector(lookRay,car.length*.48);pivot.y+=.14;
   sensorDistance=rayDistance(pivot,lookRay,5);
@@ -406,6 +492,7 @@ function cameraUpdate(dt:number,alpha:number,snap=false) {
     w.steer.rotation.y=i<2?steer:0;
     w.spin.rotation.x=physical.rig.wheelRotation(i)??0;
   }
+  if(!sceneIsGarage)car.updateBody?.(dt,speed,steer,throttle,brake);
   const blink=Math.floor(performance.now()/355)%2===0;
   const braking=brake>.19||gear==='P'&&activeBay;
   car.red.emissiveIntensity=car.brakeLight?(lights?2.0:1.1):braking?3.6:lights?1.8:1.05;
@@ -501,6 +588,11 @@ function cameraUpdate(dt:number,alpha:number,snap=false) {
 }
 
 function drawMap(canvas:HTMLCanvasElement,big=false) {
+  if(afterglowWorld()){
+    heading.set(0,0,1).applyQuaternion(q);
+    drawCityMap(canvas,p.x,p.z,Math.atan2(heading.x,heading.z),big);
+    return;
+  }
   const g=canvas.getContext('2d')!;
   const size=canvas.width,k=big?4.25:4.7, mid=size/2;
   const x=(n:number)=>mid+(n-(big?0:p.x))*k;
@@ -547,20 +639,22 @@ function updateHud(now:number,force=false) {
   }else indicator.hidden=true;
   if(!force&&now-hudAt<85)return;
   hudAt=now;
+  if(afterglowWorld()) {
+    const district=districtAt(p.z);
+    el('mapTitle').textContent=district.name;
+    el('mapSector').textContent=district.name;
+  }
   el('timer').textContent=timeLabel(mode===3?Math.max(0,Math.ceil(level.par-elapsed)):elapsed);
   el('hits').textContent=String(hits).padStart(2,'0');
   el('distance').textContent=free()?'—':dist.toFixed(1)+' m';
   el('bayRange').textContent=Math.round(dist)+' m';
-  el('speed').textContent=String(Math.round(speed*3.6));
   el('damage-status').hidden=damage.value===0;
   el<HTMLMeterElement>('damage-meter').value=damage.value;
   el('damage-value').textContent=damage.value+'%';
-  const rpm=Math.min(.98,.1+speed*.081+throttle*.26);
-  drawGauge(el<HTMLCanvasElement>('gauge'),speed*3.6,ignition?rpm:0);
-  document.querySelectorAll<HTMLButtonElement>('.gears button').forEach(button=>{
-    const selected=button.textContent===gear;button.classList.toggle('selected',selected);
-    button.setAttribute('aria-pressed',String(selected));
-  });
+  const speedDisplay=speedUnit==='mph'?speed*3.6/1.60934:speed*3.6;
+  const ratio=gear==='R'?1:Math.abs(gearRatio(gear));
+  const rpm=Math.min(10,Math.max(0,speed*3.6*0.09*ratio+throttle*1.5));
+  updateTachometer({rpm,speedKmh:speedDisplay,gear,nitro,handbrake:handbrakeLevel,unit:speedUnit});
   const blink=Math.floor(now/355)%2===0;
   el('signal-left').classList.toggle('lit',blink&&(signal===1||signal===3));
   el('signal-right').classList.toggle('lit',blink&&(signal===2||signal===3));
@@ -594,17 +688,21 @@ function renderPanel() {
   const buttons=(...list:string[])=>'<div class="panel-buttons">'+list.join('')+'</div>';
   overlay.className=panel;
   if(panel==='pause'){
-    title='Paused';content='<p>'+level.name+' · '+maps[level.map]+'</p>'+buttons(action('Resume','close',true),action('Restart','restart'),action('Main Menu','menu'),action('Controls','controls'),action('Settings','settings'));
+    title='Paused';content='<p>'+(afterglowWorld()?districtAt(p.z).name+' · Afterglow':level.name+' · '+maps[level.map])+'</p>'+
+      buttons(action('Resume','close',true),action('Restart','restart'),action('Main Menu','menu'),action('Controls','controls'),action('Settings','settings'));
   }else if(panel==='menu'){
-    title='Main Menu';content='<p>Choose a mission, explore a course, or visit the garage.</p>'+buttons(action('Play','restart',true),action('Garage','garage'),action('Settings','settings'),action('Controls','controls'),action('Credits','credits'))+
-      '<h3>Game Modes</h3><div class="mode-grid">'+modes.map((s,i)=>action(s,'mode-'+i)).join('')+'</div>';
+    title='Main Menu';content='<p>Choose a mission, explore a course, or visit the garage.</p>'+buttons(afterglow()?action('Parking Career','parking-career',true):action('Play','restart',true),action('Garage','garage'),action('Settings','settings'),action('Controls','controls'),action('Credits','credits'))+
+      '<h3>Game Modes</h3><div class="mode-grid">'+action('Afterglow Preview','afterglow')+modes.map((s,i)=>action(s,'mode-'+i)).join('')+'</div>';
   }else if(panel==='levels'){
     title=modes[mode];content=select('Environment','mapSelect',maps,selectorMap)+'<div class="level-grid">'+levels.filter(l=>l.map===selectorMap&&(mode!==1||l.stage===0)).map(l=>{
       const result=save.results[mode+':'+l.id];
       return '<button class="level-button" data-action="level-'+l.id+'">'+String(l.id+1).padStart(2,'0')+'  '+l.name+'<small>'+(result?'★'.repeat(result.stars)+' · '+timeLabel(result.time):'Target '+timeLabel(l.par))+'</small></button>';
     }).join('')+'</div>'+buttons(action('Main Menu','menu'));
   }else if(panel==='settings'){
-    title='Settings';content=select('Graphics preset','preset',['Low','Medium','High','Ultra'],presets.indexOf(save.preset))+select('Weather','weather',weatherOptions,save.weather)+select('Time of day','daylight',daylightOptions,save.daylight)+range('Camera field of view','fov',save.fov,44,68,1)+checkbox('Adaptive resolution','adaptive',save.adaptive)+checkbox('Show FPS','fps',save.fps)+checkbox('Automatic reverse camera','reverseCam',save.reverseCam)+checkbox('Mute all sound','mute',save.mute)+range('Engine volume','engineVolume',save.engineVolume)+range('Effects volume','effectsVolume',save.effectsVolume)+range('Ambience volume','ambienceVolume',save.ambienceVolume)+buttons(action('Controls','controls'),action('Done','close',true));
+    const atmosphereOptions=afterglowWorld()
+      ? '<label class="field"><span>Paint color</span><input type="color" data-setting="afterglow-paint" value="'+customization(NIGHTJAR_ID).color+'"></label>'
+      : select('Weather','weather',weatherOptions,save.weather)+select('Time of day','daylight',daylightOptions,save.daylight);
+    title='Settings';content=select('Graphics preset','preset',['Low','Medium','High','Ultra'],presets.indexOf(save.preset))+atmosphereOptions+range('Camera field of view','fov',save.fov,44,68,1)+checkbox('Adaptive resolution','adaptive',save.adaptive)+checkbox('Show FPS','fps',save.fps)+checkbox('Automatic reverse camera','reverseCam',save.reverseCam)+checkbox('Mute all sound','mute',save.mute)+range('Engine volume','engineVolume',save.engineVolume)+range('Effects volume','effectsVolume',save.effectsVolume)+range('Ambience volume','ambienceVolume',save.ambienceVolume)+buttons(action('Controls','controls'),action('Done','close',true));
   }else if(panel==='controls'){
     title='Controls';content='<p>Click a key to rebind it. Arrow keys also drive. Escape pauses and F11 toggles browser fullscreen.</p>'+
     Object.entries(controls).map(([k,[label]])=>'<div class="field"><span>'+label+'</span>'+action(captureBinding===k?'Press a key':keyLabel(k as Action),'bind-'+k)+'</div>').join('')+buttons(action('Reset keys','default-keys'),action('Done','close',true));
@@ -617,7 +715,10 @@ function renderPanel() {
     '<div class="field"><span>Performance upgrade</span>'+action(tune.upgrade>=3?'Max level':'Level '+tune.upgrade+' / 3 · 250 cr','upgrade',false,!owned||tune.upgrade>=3)+'</div>'+
     buttons(owned?action(save.car===previewCar?'Selected':'Select vehicle','select-car',true,save.car===previewCar):action(model[9]===0?'Claim vehicle':'Purchase · '+model[9]+' cr','buy',true),action('Main Menu','menu'));
   }else if(panel==='map'){
-    title=maps[level.map];content='<p>Your vehicle and the current parking bay.</p><canvas id="largeMap" class="map-large" width="404" height="404"></canvas>'+buttons(action('Back to driving','close',true));
+    title=afterglowWorld()?'Afterglow City':maps[level.map];
+    content=(afterglowWorld()?'':'<p>Your vehicle and the current parking bay.</p>')+
+      '<canvas id="largeMap" class="map-large" width="404" height="404" aria-label="'+(afterglowWorld()?'Map of Downtown, Industrial, Harbor and Highway':'Parking course map')+'"></canvas>'+
+      buttons(action('Back to driving','close',true));
   }else if(panel==='success'){
     title='Parking complete';content='<div class="stars" aria-label="'+stars+' of 3 stars">'+'★'.repeat(stars)+'☆'.repeat(3)+'</div><p>'+level.name+' · '+timeLabel(elapsed)+' · '+hits+' hits · +'+reward+' credits</p>'+
     buttons(action('Next mission','next',true,level.id===49),action('Retry','restart'),action('Main Menu','menu'));
@@ -664,6 +765,7 @@ function installInput() {
       event.preventDefault();audio.unlock();down.add(event.code);
       if(found&&!event.repeat)commands[found]?.();
     }
+    if(/^Digit[1-6]$/.test(event.code)&&!event.repeat){event.preventDefault();audio.unlock();changeGear(event.code.slice(-1) as Gear);}
   });
   document.addEventListener('keyup',e=>down.delete(e.code));
   renderer.domElement.addEventListener('pointerdown',e=>{dragX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId);audio.unlock();});
@@ -672,6 +774,10 @@ function installInput() {
   renderer.domElement.addEventListener('pointermove',e=>{if(dragX!==null){orbit=T.MathUtils.clamp(orbit+(e.clientX-dragX)*.008,-Math.PI,Math.PI);dragX=e.clientX;}});
   renderer.domElement.addEventListener('wheel',e=>{e.preventDefault();zoom=T.MathUtils.clamp(zoom+Math.sign(e.deltaY)*.09,.7,1.55);},{passive:false});
   document.addEventListener('click',event=>{
+    const gearEl=(event.target as HTMLElement).closest<HTMLElement>('[data-gear]');
+    if(gearEl){audio.unlock();changeGear(gearEl.dataset.gear as Gear);return;}
+    const toggleEl=(event.target as HTMLElement).closest<HTMLElement>('#tach-toggle');
+    if(toggleEl){audio.unlock();speedUnit=speedUnit==='kmh'?'mph':'kmh';return;}
     const button=(event.target as HTMLElement).closest<HTMLButtonElement>('button[data-action]');
     if(!button||button.disabled)return;
     audio.unlock();
@@ -685,6 +791,8 @@ function installInput() {
     switch(id){
       case 'close':closePanel();break;
       case 'restart':mission();break;
+      case 'afterglow':void openAfterglow(button);break;
+      case 'parking-career':mission(save.level,0);break;
       case 'next':mission(Math.min(49,level.id+1));break;
       case 'camera':changeCamera();break;
       case 'reset':resetVehicle();break;
@@ -706,6 +814,13 @@ function installInput() {
       case 'default-keys':save.keys={};persist();renderPanel();break;
       default:openPanel(id);
     }
+  });
+  overlay.addEventListener('input',event=>{
+    const input=event.target as HTMLInputElement;
+    if(input.dataset.setting!=='afterglow-paint'||!afterglowWorld())return;
+    save.custom[NIGHTJAR_ID]={...customization(NIGHTJAR_ID),color:input.value};
+    car.setPaint?.(input.value);
+    persist();
   });
   overlay.addEventListener('change',event=>{
     const input=event.target as HTMLInputElement;
@@ -744,7 +859,8 @@ function frame(now:number) {
       fps=frameCount*1000/Math.max(1,now-monitorAt);
       if(save.adaptive&&active()){
         const upper=maxScale(save.preset);
-        const adjusted=Math.max(.52,Math.min(upper,scale+(fps<28?-.08:fps>53?.04:0)));
+        const adjustment=afterglowWorld()?(fps<53?-.07:fps>58?.04:0):(fps<28?-.08:fps>53?.04:0);
+        const adjusted=Math.max(.52,Math.min(upper,scale+adjustment));
         if(Math.abs(adjusted-scale)>.02){scale=adjusted;resize();}
       }
       monitorAt=now;frameCount=0;
@@ -758,8 +874,11 @@ function frame(now:number) {
   damage.update(car.root,car.height,now);
   updateAtmosphere(now/1000);
   updateHud(now);
-  audio.update(speed,throttle,active()&&ignition,save.mute,save.engineVolume,save.effectsVolume,save.ambienceVolume,save.car,sceneIsGarage?0:weatherProfiles[save.weather]?.rain??0);
-  renderer.render(scene,camera);
+  audio.update(speed,throttle,active()&&ignition,save.mute,save.engineVolume,save.effectsVolume,save.ambienceVolume,afterglowWorld()?NIGHTJAR_ID:save.car,sceneIsGarage?0:currentWeather().rain);
+  if(afterglowWorld()&&afterglowSky&&save.preset!=='low'&&afterglowBloomSupported){
+    afterglowPass??=new AfterglowPass();
+    afterglowPass.render(renderer,scene,camera,save.preset!=='medium');
+  }else renderer.render(scene,camera);
   requestAnimationFrame(frame);
 }
 
@@ -768,14 +887,17 @@ async function boot() {
   await R.init();
   progress.value=55;el('loading-label').textContent='Loading course assets';
   const savedVehicle=save.car===0?Promise.resolve():prepareFleet(save.car,save.preset);
-  const [,,,photography]=await Promise.all([prepareEnvironment(renderer,save.preset),
-    prepareAurum(save.preset),savedVehicle,new HDRLoader().loadAsync(import.meta.env.BASE_URL+'environment/sky.hdr')]);
+  const [,,,,photography]=await Promise.all([prepareEnvironment(renderer,save.preset),
+    preparePlayerCar(save.preset),prepareAurum(save.preset),savedVehicle,new HDRLoader().loadAsync(import.meta.env.BASE_URL+'environment/sky.hdr')]);
   const outdoorPMREM=new T.PMREMGenerator(renderer);
   daylightReflections=outdoorPMREM.fromEquirectangular(photography);
   photography.dispose();outdoorPMREM.dispose();
   progress.value=85;
   installInput();applyGraphics();addEventListener('resize',resize);
   mission();
+  if(car?.missing){
+    toast('player-car.glb not found — using Aurum S instead. Place public/models/player-car.glb');
+  }
   progress.value=100;
   el('loading').hidden=true;
   if(import.meta.env.DEV){
@@ -797,6 +919,18 @@ async function boot() {
       photo:(view:typeof photoView)=>{
         photoView=view;cameraId=view==='interior'?1:0;orbit=0;zoom=1;hud.hidden=!!view;
         cameraUpdate(0,1,true);
+      },
+      afterglow:()=>({active:afterglowWorld(),hdr:!!afterglowSky&&scene.background===afterglowSky.background,
+        bloom:!!afterglowPass,bloomSupported:afterglowBloomSupported,aces:renderer.toneMapping===T.ACESFilmicToneMapping,
+        sunElevation:Math.asin(sunDirection.y)*180/Math.PI,fog:outsideFog.density,shadows:renderer.shadowMap.enabled}),
+      coupe:()=>{
+        const body=car.root.getObjectByName('VehicleBodyMount');
+        return {parts:['BodyShell','Glass','Headlamps','TailLamps','BrakeLensLeft','ReverseLensLeft','Caliper','RearSpoiler']
+            .map(name=>!!car.root.getObjectByName(name)),
+          spin:car.wheels.map(w=>w.spin.rotation.x),steer:car.wheels.map(w=>w.steer.rotation.y),
+          pitch:body?.rotation.x,roll:body?.rotation.z,cockpitReady:!!car.root.getObjectByName('Cockpit_Steer'),
+          shellVisible:body?.getObjectByName('BodyShell')?.visible,
+          cockpitSettled:camera.position.distanceTo(cameraGoal)<.025&&cameraLook.distanceTo(cameraFocus)<.025};
       },
       visual:()=>({roots:car.root.children.length,preset:save.preset,lights:lights,brake:car.brakeLight?.emissiveIntensity,tail:car.red.emissiveIntensity,reverse:car.reverse.emissiveIntensity,indicator:car.indicators.map(item=>item.emissiveIntensity),ride:car.wheels.map(w=>w.steer.position.y),triangles:renderer.info.render.triangles,carTriangles:car.countVisualTriangles(),carModel:car.assetModel(),trafficModels:traffic.map(item=>item.model.assetModel()),hdrLighting:scene.environment===daylightReflections.texture,softShadows:renderer.shadowMap.enabled&&renderer.shadowMap.type===T.PCFShadowMap,gpuSparks:damage.sparks.geometry.getAttribute('seed').count,weather:save.weather,daylight:save.daylight,assets:assetCounts(),environment:environment.assetState()})
     }});

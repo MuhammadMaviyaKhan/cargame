@@ -208,5 +208,17 @@
     "tier": "lite",
     "triangles": 4478,
     "bytes": 96228
+  },
+  {
+    "id": "nightjar",
+    "tier": "detail",
+    "triangles": 7446,
+    "bytes": 429056
+  },
+  {
+    "id": "nightjar",
+    "tier": "lite",
+    "triangles": 4608,
+    "bytes": 162960
   }
 ]

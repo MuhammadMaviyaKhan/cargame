@@ -4,7 +4,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
 import {defaultCustom,parkedModels,type Level,type Preset} from './catalog';
 import {makeCar} from './vehicle';
-import {loadDistrict,prepareSceneModels,sceneModel,type SceneModel} from './sceneAssets';
+import {loadDistrict,loadPhotoscans,prepareSceneModels,sceneModel,type SceneModel} from './sceneAssets';
 
 export type Obstacle={x:number;y:number;z:number;w:number;h:number;l:number;yaw?:number;pitch?:number;road?:boolean};
 export const ground=(map:number,z:number)=> map===4 ? Math.max(0,Math.min(z,35))*.12 :
@@ -37,6 +37,7 @@ const signalRed=new T.MeshStandardMaterial({color:0xa3291c,emissive:0xe92014,emi
 const signalAmber=new T.MeshStandardMaterial({color:0xc4892b,emissive:0xef8a11,emissiveIntensity:.1});
 const signalGreen=new T.MeshStandardMaterial({color:0x2d7855,emissive:0x4bf79e,emissiveIntensity:.1});
 const trees:T.Material[]=[];
+export const citySurfaces={asphalt:groundMat,brick,concrete,grass:edgeGrass,trees};
 const breeze={value:0};
 const wetSurface={value:0};
 const seedRandom=(seed:number)=>()=>{seed=(1664525*seed+1013904223)>>>0;return seed/2**32;};
@@ -117,18 +118,20 @@ export const sky=new T.Mesh(skyGeo,skyMat);
 sky.frustumCulled=false;
 sky.renderOrder=-1;
 export function setSky(night:boolean) {skyMat.uniforms.night.value=night?1:0;}
-export function updateEnvironmentAtmosphere(time:number,cloudiness:number,warmth:number,sunDirection:T.Vector3,wet:number,preset:Preset) {
+export function updateEnvironmentAtmosphere(time:number,cloudiness:number,warmth:number,sunDirection:T.Vector3,wet:number,preset:Preset,afterglow=false) {
   breeze.value=time;
   skyMat.uniforms.time.value=time;
   skyMat.uniforms.cloudiness.value=cloudiness;
   skyMat.uniforms.warmth.value=warmth;
   skyMat.uniforms.sun.value.copy(sunDirection);
-  if(wetSurface.value!==wet||groundMat.userData.preset!==preset){
+  if(wetSurface.value!==wet||groundMat.userData.preset!==preset||groundMat.userData.afterglow!==afterglow){
     wetSurface.value=wet;groundMat.userData.preset=preset;
-    groundMat.roughness=.94-wet*.62;
+    groundMat.userData.afterglow=afterglow;
+    groundMat.roughness=afterglow?.84:.94-wet*.62;
     groundMat.clearcoat=preset==='low'?0:wet*(preset==='ultra'?.88:.56);
     groundMat.envMapIntensity=.65+wet*.24;
-    groundMat.color.setRGB(.43-wet*.18,.45-wet*.19,.46-wet*.19);
+    if(afterglow)groundMat.color.setRGB(.39,.41,.46);
+    else groundMat.color.setRGB(.43-wet*.18,.45-wet*.19,.46-wet*.19);
   }
 }
 export function signalPhase(time:number) {
@@ -171,7 +174,7 @@ export function makeMap(level:Level,preset:Preset,free:boolean,night:boolean,pre
   const detailedVegetation=new T.Group(),billboardVegetation=new T.Group();
   const nearTreeChunks=new Map<string,AssetInstances>();
   root.add(detailedVegetation,billboardVegetation);
-  let closed=false,detailedTrees=0,cityModules=0;
+  let closed=false,detailedTrees=0,cityModules=0,scannedProps=0;
   const nearbyBySide=[0,0];
   const rand=seedRandom(330+map);
   const prop=new T.Object3D();
@@ -199,11 +202,11 @@ export function makeMap(level:Level,preset:Preset,free:boolean,night:boolean,pre
       entry.matrices.push(prop.matrix.clone());
     }
   }
-  function mountAssetChunk(chunk:AssetInstances,destination:T.Object3D=root){
+  function mountAssetChunk(chunk:AssetInstances,destination:T.Object3D=root,castShadow=false){
     for(const [geometry,{material,matrices}] of chunk){
       const mesh=new T.InstancedMesh(geometry,material,matrices.length);
       matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
-      mesh.receiveShadow=true;destination.add(mesh);
+      mesh.castShadow=castShadow;mesh.receiveShadow=true;destination.add(mesh);
     }
   }
   function mark(mat:T.Material,x:number,z:number,w:number,l:number,yaw=0) {
@@ -589,6 +592,31 @@ export function makeMap(level:Level,preset:Preset,free:boolean,night:boolean,pre
     detailedVegetation.visible=quality!=='low';billboardVegetation.visible=quality==='low';
   }
   setGraphics(preset);
+  if(!garage&&(map===0||map===4)){
+    void loadPhotoscans().then(({boulder,mossRocks})=>{
+      if(closed)return;
+      const scenery=new Map<string,AssetInstances>();
+      const next=seedRandom(671+map);
+      function scan(model:SceneModel,x:number,z:number,width:number) {
+        const scale=width/model.size.x;
+        const height=model.size.y*scale,depth=model.size.z*scale;
+        const pitch=-Math.atan2(ground(map,z+.2)-ground(map,z-.2),.4);
+        propModel(model,x,ground(map,z)-height*.14,z,width,height,depth,next()*Math.PI*2,pitch,scenery);
+        scannedProps++;
+      }
+      for(const side of [-1,1]){
+        for(let i=0;i<(map===4?10:6);i++){
+          scan(mossRocks[i%3],side*(29+next()*3),-13+i*5.7+next()*2, .46+next()*1.22);
+        }
+        scan(boulder,side*32,map===4?8:20,map===4?4.8:2.6);
+        if(map===4){
+          scan(boulder,side*(8+next()*4),55+next()*2,6.3);
+          scan(boulder,side*33,34+next()*3,5.9);
+        }
+      }
+      for(const chunk of scenery.values())mountAssetChunk(chunk,root,true);
+    }).catch(error=>console.error('Photoscanned scenery loading failed',error));
+  }
   if(citySites.length){
     void loadDistrict().then(models=>{
       if(closed)return;
@@ -628,7 +656,7 @@ export function makeMap(level:Level,preset:Preset,free:boolean,night:boolean,pre
     }).catch(error=>console.error('City façade loading failed',error));
   }
 
-  return {root,obstacles,target,edge,floor,setGraphics,assetState:()=>({detailedTrees:detailedVegetation.visible?detailedTrees:0,cityModules,parkedModels:parkedCars.map(car=>car.assetModel())}),updateLighting(dark:boolean,time:number,position:T.Vector3){
+  return {root,obstacles,target,edge,floor,setGraphics,assetState:()=>({detailedTrees:detailedVegetation.visible?detailedTrees:0,cityModules,scannedProps,parkedModels:parkedCars.map(car=>car.assetModel())}),updateLighting(dark:boolean,time:number,position:T.Vector3){
     windowGlow.emissiveIntensity=dark?.73:.025;
     for(const lamp of streetLights)lamp.visible=dark;
     if(map===1)signalPhase(time);

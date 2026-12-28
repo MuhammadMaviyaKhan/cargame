@@ -2,6 +2,7 @@ import * as T from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {fleetChassis,playableCarModels,type Custom,type Preset} from './catalog';
+import {applyMetallicFlakes} from './carPaint';
 const wheelNames = ['Wheel_00', 'Wheel_01', 'Wheel_20', 'Wheel_21'];
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const requests = new Map<string, Promise<T.Group>>();
@@ -91,27 +92,30 @@ function tintAtlas(material: T.MeshPhysicalMaterial, color: T.Color) {
 
 export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Preset, variant?: string) {
   const key = variant ?? playableCarModels[id];
+  const nightjar = key === 'nightjar';
   const {length,width,height,radius,tireWidth,axle,track,driverSide,bodyLift} = fleetChassis(id);
   const root = new T.Group();
   const bodyAnchor = new T.Group();
+  bodyAnchor.name = 'VehicleBodyMount';
   bodyAnchor.position.y=bodyLift;
   const cabin = new T.Group();
   cabin.visible = false;
   root.add(bodyAnchor, cabin);
 
-  const wheels: {steer:T.Group; spin:T.Group; x:number; z:number}[] = [];
+  const wheels: {steer:T.Group; spin:T.Group; caliper:T.Group; x:number; z:number}[] = [];
   for (const z of [axle, -axle]) {
     for (const x of [-track, track]) {
-      const steer = new T.Group(), spin = new T.Group();
+      const steer = new T.Group(), spin = new T.Group(), caliper = new T.Group();
       steer.position.set(x, radius, z);
-      steer.add(spin);
+      steer.add(spin, caliper);
       root.add(steer);
-      wheels.push({steer, spin, x, z});
+      wheels.push({steer, spin, caliper, x, z});
     }
   }
   const red = lightMaterial(0x8c1418, 0xea1412, .7);
   const white = lightMaterial(0xc2d1da, 0xe9edff, .23);
   const reverse = lightMaterial(0x53616d, 0xf9f2e5, .035);
+  const brakeLight = nightjar ? lightMaterial(0x510e15, 0xff151b, .031) : undefined;
   const indicators = [0,1].map(() => lightMaterial(0x563722, 0xff8707, .035));
   const paint = new T.Color(tune.color);
   const plateMap = lite ? undefined : plate(tune.plate);
@@ -119,7 +123,13 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
   let materialCopies = new Map<T.Material,T.Material>();
   let desired = '', loaded = '', count = 0, disposed = false;
   let cockpitWheel: T.Object3D | undefined;
+  let exteriorShell: T.Object3D | undefined;
   let loadingCockpit = false;
+  let cockpitView = false;
+
+  function updateCockpitShell() {
+    if (nightjar && exteriorShell) exteriorShell.visible = !cockpitView || cabin.children.length === 0;
+  }
 
   function appearance(original: T.MeshStandardMaterial) {
     if (materialCopies.has(original)) return materialCopies.get(original)!;
@@ -129,24 +139,25 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
       const topcoat = new T.MeshPhysicalMaterial({
         color: name === 'PaintAtlas' ? 0xffffff : paint,
         map: original.map,
-        roughness: tune.matte ? .68 : .35,
+        roughness: tune.matte ? .68 : nightjar ? .24 : .35,
         metalness: tune.matte ? .12 : .33,
-        clearcoat: tune.matte ? .045 : .63,
-        clearcoatRoughness: .26,
-        envMapIntensity: .67
+        clearcoat: tune.matte ? .045 : nightjar ? .95 : .63,
+        clearcoatRoughness: nightjar ? .15 : .26,
+        envMapIntensity: nightjar ? 1.05 : .67
       });
       if (!lite && original.map) {
         topcoat.normalMap=paintNormal;
         topcoat.normalScale.set(.15,.15);
       }
       if (name === 'PaintAtlas') tintAtlas(topcoat, paint);
+      if (!lite && !tune.matte) applyMetallicFlakes(topcoat, name==='PaintAtlas' && !!original.map);
       next = topcoat;
     } else if (name === 'Glass') {
       next = original.clone();
       next.color.set(lite ? 0x213038 : 0x526b79);
       next.roughness = .16;
       next.transparent = !lite;
-      next.opacity = lite ? 1 : .29 + tune.tint * .40;
+      next.opacity = lite ? 1 : (nightjar ? .55 : .29) + tune.tint * .40;
       next.depthWrite = lite;
       next.side = T.DoubleSide;
     } else if (name.startsWith('Headlamp') || name.startsWith('Taillamp')) {
@@ -174,7 +185,7 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
     materialCopies.forEach(item => item.dispose());
     materialCopies = new Map();
     bodyAnchor.clear();
-    wheels.forEach(wheel => wheel.spin.clear());
+    wheels.forEach(wheel => {wheel.spin.clear();wheel.caliper.clear();});
     let triangles = 0;
     const rearLenses = new T.Box3();
     function prepare(part: T.Object3D, collectLenses = false) {
@@ -182,7 +193,10 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
         if (!(node instanceof T.Mesh)) return;
         const original = node.material as T.MeshStandardMaterial;
         if (collectLenses && original.name.startsWith('Taillamp')) rearLenses.expandByObject(node, true);
-        node.material = appearance(original);
+        node.material = brakeLight && original.name === 'BrakeLens' ? brakeLight :
+          original.name === 'ReverseLens' ? reverse :
+          original.name === 'IndicatorLens' ? indicators[node.name.endsWith('Left') ? 0 : 1] :
+          appearance(original);
         node.castShadow = (collectLenses || !lite) && !node.material.transparent;
         node.receiveShadow = !node.material.transparent;
         triangles += (node.geometry.index?.count ?? node.geometry.attributes.position.count) / 3;
@@ -191,15 +205,25 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
     const body = new T.Group();
     body.scale.set(width,height,length);
     body.add(sourceBody.clone(true));
+    exteriorShell = body.getObjectByName('BodyShell');
+    updateCockpitShell();
     body.updateMatrixWorld(true);
     prepare(body, true);
     bodyAnchor.add(body);
+    const sourceCaliper = source.getObjectByName('Caliper');
     for (const [i,wheel] of wheels.entries()) {
       const unit = new T.Group();
       unit.scale.set(tireWidth, radius, radius);
       unit.add(sourceWheels[i]!.clone(true));
       prepare(unit);
       wheel.spin.add(unit);
+      if (sourceCaliper) {
+        const mount = new T.Group();
+        mount.scale.set(wheel.x < 0 ? -tireWidth : tireWidth, radius, radius);
+        mount.add(sourceCaliper.clone(true));
+        prepare(mount);
+        wheel.caliper.add(mount);
+      }
     }
     if (plateMaterial && !rearLenses.isEmpty()) {
       const center = rearLenses.getCenter(new T.Vector3());
@@ -208,7 +232,7 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
       tag.position.set(0, Math.max(.34, center.y - .14), shell.min.z - .009);
       tag.rotation.y = Math.PI;
       bodyAnchor.add(tag);
-      for (const [i,side] of [-1,1].entries()) {
+      for (const [i,side] of (nightjar ? [] : [-1,1]).entries()) {
         for (const [offset,optic] of [[.045, reverse],[-.075, indicators[i]]] as const) {
           const lens = new T.Mesh(indicatorGeometry, optic);
           const x = Math.max(Math.abs(rearLenses.min.x),rearLenses.max.x) * .77 + offset;
@@ -232,8 +256,12 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
     }).catch(error => console.error('Could not load the licensed vehicle ' + key, error));
   }
   function setCockpit(active: boolean) {
-    cabin.visible = active;
-    if (!active || loadingCockpit || lite) return;
+    if (cockpitView !== active) {
+      cockpitView = active;
+      updateCockpitShell();
+    }
+    cabin.visible = active || nightjar && !loaded.endsWith('-lite');
+    if (!cabin.visible || loadingCockpit || lite) return;
     loadingCockpit = true;
     void load('cockpit').then(source => {
       if (disposed) return;
@@ -242,12 +270,26 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
       fitted.position.set(0, .012, -.025);
       cockpitWheel = fitted.getObjectByName('Cockpit_Steer');
       cabin.add(fitted);
+      updateCockpitShell();
     }).catch(error => { loadingCockpit = false; console.error('Could not load the licensed cockpit', error); });
   }
   setDetail(preset);
   return {
     root, wheels, radius, length, width, height, driverSide, red, white, reverse, indicators,
-    brakeLight: undefined, setDetail, setCockpit,
+    brakeLight, setDetail, setCockpit,
+    setPaint(color: string) {
+      paint.set(color);
+      materialCopies.forEach(material => {
+        if (material instanceof T.MeshPhysicalMaterial && material.name === 'Paint') material.color.copy(paint);
+      });
+    },
+    updateBody: nightjar ? (dt: number, speed: number, steer: number, pedal: number, braking: number) => {
+      bodyAnchor.rotation.z = T.MathUtils.damp(bodyAnchor.rotation.z,
+        -steer * Math.min(Math.abs(speed)/11,1) * .095, 8, dt);
+      bodyAnchor.rotation.x = T.MathUtils.damp(bodyAnchor.rotation.x,
+        (braking*.018 - pedal*.014) * Math.min(Math.abs(speed)/3,1), 9, dt);
+      cabin.rotation.copy(bodyAnchor.rotation);
+    } : undefined,
     updateDisplay: (_kmh: number, _gear: string, steer = 0) => {
       if (cockpitWheel) cockpitWheel.rotation.z = -steer * 10;
     },
@@ -256,9 +298,11 @@ export function makeFleetCar(id: number, tune: Custom, lite: boolean, preset: Pr
     dispose() {
       disposed = true;
       materialCopies.forEach(item => item.dispose());
-      [red,white,reverse,...indicators].forEach(item => item.dispose());
+      [red,white,reverse,brakeLight,...indicators].forEach(item => item?.dispose());
       plateMap?.dispose();
       plateMaterial?.dispose();
-    }
+    },
+    missing:false,
+    loadError:undefined
   };
 }

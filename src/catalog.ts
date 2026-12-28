@@ -1,8 +1,23 @@
-export type Gear = 'P' | 'R' | 'N' | 'D';
+export type Gear = 'P' | 'R' | 'N' | 'D' | '1' | '2' | '3' | '4' | '5' | '6';
+export function isDriveGear(gear:Gear){return gear==='D'||(gear>='1'&&gear<='6');}
+export function gearRatio(gear:Gear){
+  switch(gear){
+    case 'P':case 'N':return 0;
+    case 'R':return -1;
+    case '1':return 3.6;
+    case '2':return 2.5;
+    case '3':return 1.75;
+    case '4':return 1.25;
+    case '5':return 0.9;
+    case '6':return 0.65;
+    default:return 1;
+  }
+}
 export type Preset = 'low' | 'medium' | 'high' | 'ultra';
 export const presets=['low','medium','high','ultra'] as const;
 export const weatherOptions=['Sunny','Cloudy','Light Rain','Heavy Rain','Fog'] as const;
 export const daylightOptions=['Afternoon','Sunrise','Golden Hour','Sunset','Evening','Night'] as const;
+export const NIGHTJAR_ID=12;
 export const cars = [
   ['Aurum S', 'Luxury sports sedan', 0xd3a638, 4.88, 1.91, 1.42, 1640, 6200, .54, 0],
   ['Vesper R', 'Performance coupe', 0xb72d42, 4.48, 1.86, 1.28, 1420, 6900, .57, 600],
@@ -16,8 +31,9 @@ export const cars = [
   ['Meridian L', 'Executive sedan', 0x302e4a, 5.17, 1.95, 1.55, 1990, 6400, .50, 1350],
   ['Corolla Cross', 'Pakistan-market hybrid crossover', 0x647f92, 4.46, 1.825, 1.62, 1455, 4920, .58, 0],
   ['Pak Suzuki Alto 660', 'Pakistan-market compact hatchback', 0xc8ced4, 3.395, 1.475, 1.49, 670, 3000, .66, 0],
+  ['Nightjar R', 'Widebody sports coupe', 0x246881, 4.52, 2.01, 1.27, 1420, 6900, .57, 0],
 ] as const;
-export const playableCarModels=['aurum','vesper','iota','sovereign','timber','cinder','flux','ridge','havoc','meridian','corolla-cross','pak-suzuki-alto'] as const;
+export const playableCarModels=['aurum','vesper','iota','sovereign','timber','cinder','flux','ridge','havoc','meridian','corolla-cross','pak-suzuki-alto','nightjar'] as const;
 export const trafficModels=['traffic-roadster','traffic-hatch','traffic-suv','traffic-pickup'] as const;
 export const parkedModels=[
   ['parked-estate','parked-taxi','parked-classic'],
@@ -29,10 +45,10 @@ export function fleetChassis(id:number) {
   const height=id===0?1.45:catalogHeight;
   const tall=[3,4,7].includes(id);
   const radius=id===11?.281:tall?.39:.345;
-  const tireWidth=id===11?.145:[1,5,8].includes(id)?.256:.235;
+  const tireWidth=id===11?.145:[1,5,8,NIGHTJAR_ID].includes(id)?.256:.235;
   const axle=id===11?1.23:id===10?1.32:length*(tall?.324:.309);
-  const track=id===11?.653:width*.5-tireWidth*.45;
-  return {name,color,length,width,height,radius,tireWidth,axle,track,bodyLift:id===11?.064:0,driverSide:id>=10?-1:1};
+  const track=id===11?.653:width*.5-tireWidth*(id===NIGHTJAR_ID?.62:.45);
+  return {name,color,length,width,height,radius,tireWidth,axle,track,bodyLift:id===11?.064:0,driverSide:id===10||id===11?-1:1};
 }
 export const maps = ['Driving Academy','Modern City','Shopping Mall','Airport Parking','Mountain Parking'];
 export const modes = ['Career','Free Drive','Parking Challenges','Time Trials','Precision Parking','Night Parking'];

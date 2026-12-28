@@ -7,6 +7,7 @@ screenshots/
 assets/source/polyhaven/tree_small_02/tree_small_02.bin
 assets/source/fleet/rgs.zip
 assets/blender/fleet/*.glb
+assets/blender/afterglow-city.glb
 *.log
 
 .vercel

@@ -1,13 +1,22 @@
 import R from '@dimforge/rapier3d-compat';
 import {cars,type Custom,type Preset} from './catalog';
 import {makeAurum} from './aurum';
+import {makePlayerCar,playerCarLoadError} from './playerCar';
 
 import {makeFleetCar} from './fleet';
 
 export function makeCar(id:number,tune:Custom,lite=false,preset:Preset='medium',variant?:string) {
   if(id===0&&!variant){
-    const aurum=makeAurum(tune,preset,lite);
-    return {...aurum,driverSide:1,assetModel:()=>aurum.countVisualTriangles()>0?'aurum':null,setCockpit:undefined};
+    const player=makePlayerCar(tune,preset,lite);
+    if(player.missing){
+      console.warn('[ParkShift] player-car.glb is missing or failed to load:',playerCarLoadError()?.message);
+      const aurum=makeAurum(tune,preset,lite);
+      return {...aurum,driverSide:1,missing:true,loadError:playerCarLoadError(),
+        assetModel:()=>aurum.countVisualTriangles()>0?'aurum':null,
+        setCockpit:undefined,setPaint:undefined,updateBody:undefined};
+    }
+    return {...player,driverSide:1,assetModel:()=>'player-car',
+      setCockpit:undefined,setPaint:player.setPaint,updateBody:undefined};
   }
   return makeFleetCar(id,tune,lite,preset,variant);
 }
